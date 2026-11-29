@@ -138,23 +138,35 @@
         }
         var r = { list: out, stamp: null, pol: null };
         last = pages[ti];
-        if (hasStamp) {
-          if (u + stampU > N && !next()) return null;
-          if (stampU > N) return null;
-          r.stamp = { gp: pages[ti], u: u };
-          u += stampU;
-          last = pages[ti];
+        // le tampon reste sous la dernière ligne de texte, même s'il dépasse le bas de la page :
+        // il n'ouvre jamais une page (ni une double page) à lui seul ; la page s'allonge (r.extra lignes)
+        r.extra = 0;
+        var stU = hasStamp ? stampU : 0;
+        function putStamp(at) {
+          if (!hasStamp) return;
+          r.stamp = { gp: pages[ti], u: at };
+          r.extra = Math.max(0, at + stampU - N);
         }
-        if (showPol) {
-          if (polU > N) return null;
-          if (photoPage >= 0) r.pol = { gp: photoPage, u: Math.floor((N - polU) / 2) };
-          else {
-            if (u + polU > N && !next()) return null;
-            r.pol = { gp: pages[ti], u: u + Math.floor((N - u - polU) / 2) };
-            last = pages[ti];
-          }
-          last = Math.max(last, r.pol.gp);
+        if (showPol && polU > N) return null;
+        if (!showPol || photoPage >= 0) {
+          putStamp(u);
+          if (showPol) r.pol = { gp: photoPage, u: Math.floor((N - polU) / 2) };
+        } else if (u + stU + polU <= N) {
+          // texte suivi : tampon puis photo, centrée dans la place qui reste
+          putStamp(u);
+          r.pol = { gp: pages[ti], u: u + stU + Math.floor((N - u - stU - polU) / 2) };
+        } else if (u + polU <= N) {
+          // la photo tient sous le texte, pas avec le tampon : la photo d'abord, le tampon dessous
+          r.pol = { gp: pages[ti], u: u };
+          putStamp(u + polU);
+        } else {
+          // la photo passe à la page suivante ; le tampon reste sous le texte
+          putStamp(u);
+          if (!next()) return null;
+          r.pol = { gp: pages[ti], u: Math.floor((N - polU) / 2) };
         }
+        if (r.stamp) last = Math.max(last, r.stamp.gp);
+        if (r.pol) last = Math.max(last, r.pol.gp);
         r.spreads = Math.floor(last / 2) + 1;
         return r;
       }
@@ -184,6 +196,11 @@
     }
     var fit = tryFit(cw, S), N = linesFor();
     while (!fit) { N++; fit = (function () { var g = build(cw), r = g.place(N, S); return r ? { g: g, r: r } : null; })(); }
+    // le tampon déborde : on allonge les pages de ce qu'il faut (le format devient un peu moins large)
+    for (var guard = 0; fit.r.extra > 0 && guard < 5; guard++) {
+      N += fit.r.extra;
+      fit.r = fit.g.place(N, S) || fit.r;
+    }
     var H = Math.max(Math.round(DW / RATIO), Math.ceil(TOP + N * LH + 62 + B));
     var P = fit.g.P, polU = fit.g.polU, plan = fit.r;
     var spread = Math.min(plan.spreads - 1, Math.max(0, opts.spread || 0));
@@ -191,7 +208,8 @@
     function baseline(u) { return TOP + (u + 1) * LH - LH * 0.22; }
 
     // --- dessin
-    var k = Math.min(1, Math.sqrt(MAX_AREA / (DW * H)));
+    // opts.maxW / opts.maxH : taille maximale de l'image (un GIF pour X : 1280 × 1080 au plus)
+    var k = Math.min(1, Math.sqrt(MAX_AREA / (DW * H)), opts.maxW ? opts.maxW / DW : 1, opts.maxH ? opts.maxH / H : 1);
     canvas.width = Math.round(DW * k);
     canvas.height = Math.round(H * k);
     var c = canvas.getContext('2d');

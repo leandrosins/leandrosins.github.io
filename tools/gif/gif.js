@@ -8,7 +8,7 @@
   var GIF_MAX_SEC = 10;              // durée maximale du GIF produit
   var FPS = 10;                      // images par seconde du GIF
   var SLOW = 3;                      // Erotic mod : ralenti ×3 (non modifiable)
-  var MAX_BYTES = 8 * 1024 * 1024;   // poids maximal du GIF
+  var MAX_BYTES = 5 * 1024 * 1024;   // poids maximal du GIF (X : 5 Mo depuis l'appli mobile)
   var LONG_SIDE = 480;               // grand côté du GIF (réduit si besoin pour tenir le poids)
   var MIN_WIN = 0.3;                 // s : extrait minimal
   var TEXT_KEY = 'gif.text.v1';

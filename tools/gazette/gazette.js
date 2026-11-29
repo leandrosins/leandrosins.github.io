@@ -10,7 +10,7 @@
   var MAX_FRAMES = 80;
   var MAX_SEC = 8;                   // durée maximale de l'animation
   var VIDEO_FPS = 10;
-  var MAX_BYTES = 12 * 1024 * 1024;  // X accepte jusqu'à 15 Mo
+  var MAX_BYTES = 5 * 1024 * 1024;   // X : 5 Mo depuis l'appli mobile (15 Mo sur le web) ; 1280 × 1080 px au plus
   var BOX_BUDGET = 30e6;             // pixels d'animation envoyés à l'encodeur (mémoire de l'iPhone)
   var HANDLE = 26;                   // px écran : zone du coin de redimensionnement
 

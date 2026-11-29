@@ -14,7 +14,8 @@
   var MEDIA_LONG = 640;       // grand côté de la photo / du GIF gardé en mémoire (on peut zoomer un peu)
   var MEDIA_FRAMES = 60;
   var MEDIA_SEC = 6;
-  var GIF_MAX_BYTES = 14 * 1024 * 1024; // X accepte jusqu'à 15 Mo
+  // limites de X pour un GIF : 1280 × 1080 px, et 5 Mo depuis l'appli mobile (15 Mo sur le web)
+  var GIF_MAX_BYTES = 5 * 1024 * 1024, GIF_MAX_W = 1280, GIF_MAX_H = 1080;
 
   var state = {
     style: 'normal', layout: 'left', theme: 'rose', font: 'garamond', photo: null, mode: 'edit',
@@ -420,11 +421,12 @@
     var d = data(false), results = [];
     busy('Préparation…', 0);
     fontsReady(d).then(function () {
-      var S = D.render(document.createElement('canvas'), d, { skipTop: true, spread: 0 }).spreads;
+      var first = D.render(document.createElement('canvas'), d, { skipTop: true, spread: 0 }), S = first.spreads;
+      var gifSpread = d.media && d.media.frames.length > 1 ? first.photoSpread : -1;
       (function next(s) {
         if (s >= S) { done(); showResults(results); return; }
         var label = S > 1 ? 'Double page ' + (s + 1) + ' / ' + S : '';
-        exportSpread(d, s, function (p, text) { progress((s + p) / S, label ? label + ' · ' + text : text); })
+        exportSpread(d, s, s === gifSpread, function (p, text) { progress((s + p) / S, label ? label + ' · ' + text : text); })
           .then(function (r) { results.push(r); next(s + 1); })
           .catch(function (err) { done(); toast(err && err.message === 'gif' ? 'Création du GIF impossible' : 'Export impossible'); });
       })(0);
@@ -432,8 +434,9 @@
   }
 
   // → Promise<{ blob, ext, bytes }>
-  function exportSpread(d, s, onProgress) {
-    var und = document.createElement('canvas'), inf = D.render(und, d, { skipTop: true, spread: s });
+  function exportSpread(d, s, asGif, onProgress) {
+    var und = document.createElement('canvas');
+    var inf = D.render(und, d, asGif ? { skipTop: true, spread: s, maxW: GIF_MAX_W, maxH: GIF_MAX_H } : { skipTop: true, spread: s });
     var W = und.width, H = und.height, k = inf.k;
     var out = document.createElement('canvas');
     out.width = W; out.height = H;
@@ -443,7 +446,7 @@
     D.drawTop(oc, inf, d, 0);
     oc.setTransform(1, 0, 0, 1, 0, 0);
     var m = d.media;
-    if (!m || m.frames.length < 2 || !inf.pol) {
+    if (!asGif || !inf.pol) {
       onProgress(0.5, 'Image…');
       return new Promise(function (resolve, reject) {
         out.toBlob(function (blob) {
