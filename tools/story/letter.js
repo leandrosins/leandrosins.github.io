@@ -21,12 +21,15 @@
   var THEMES = {
     rose: { label: 'Rose', paper: '#fcebee', frame: '#e8b9c3', orn: '#b26a7b', ink: '#3b272c' },
     peche: { label: 'Pêche', paper: '#fdf0e4', frame: '#f0c6a6', orn: '#b8734a', ink: '#3d2a1f' },
-    vanille: { label: 'Vanille', paper: '#fcf6e3', frame: '#e6d49e', orn: '#9c7e33', ink: '#37301c' },
     menthe: { label: 'Menthe', paper: '#ebf6ef', frame: '#aad6be', orn: '#4f8e6d', ink: '#22332a' },
     ciel: { label: 'Ciel', paper: '#eaf3fb', frame: '#abcbe7', orn: '#4e7ca5', ink: '#222f3d' },
     lavande: { label: 'Lavande', paper: '#f0ecfb', frame: '#c5b7ec', orn: '#7462b0', ink: '#2d283e' },
     lilas: { label: 'Lilas', paper: '#f9ebf6', frame: '#ddb5d7', orn: '#9b5a92', ink: '#382535' },
-    perle: { label: 'Perle', paper: '#f3f1ec', frame: '#d2cdc1', orn: '#857c69', ink: '#2e2c28' }
+    // thèmes plus sombres : glow = éclat du centre de la page, spine = ombre de la reliure,
+    // cover = couverture du journal intime (sinon dérivée de frame et orn)
+    marine: { label: 'Marine', paper: '#eef1f5', frame: '#2a3c5a', orn: '#2a3c5a', ink: '#1a2333', glow: 0.5, spine: 0.22, cover: ['#2f4466', '#1a2740'] },
+    cuir: { label: 'Cuir', paper: '#f5ecdc', frame: '#8a5631', orn: '#7a4a2a', ink: '#2e2118', spine: 0.25, cover: ['#94603a', '#5c3519'] },
+    noir: { label: 'Noir', paper: '#ebe9e4', frame: '#1c1c1f', orn: '#8a6d32', ink: '#1c1c1e', spine: 0.22, cover: ['#232326', '#08080a'] }
   };
 
   // ---------- Polices ----------
@@ -280,7 +283,7 @@
     c.fillRect(B, B, W - 2 * B, H - 2 * B);
     c.restore();
     var r = c.createRadialGradient(W / 2, H * 0.4, 50, W / 2, H / 2, Math.max(W, H) * 0.75);
-    r.addColorStop(0, mix(T.paper, '#ffffff', 0.45));
+    r.addColorStop(0, mix(T.paper, '#ffffff', T.glow != null ? T.glow : 0.45));
     r.addColorStop(0.6, T.paper);
     r.addColorStop(1, mix(T.paper, T.frame, 0.35));
     c.fillStyle = r;
@@ -361,5 +364,12 @@
     }
   }
 
-  root.Letter = { render: render, loadFont: loadFont, FONTS: FONTS, THEMES: THEMES, font: font };
+  root.Letter = {
+    render: render, loadFont: loadFont, FONTS: FONTS, THEMES: THEMES, font: font,
+    // outils réutilisés par le Journal intime (diary.js)
+    util: {
+      font: font, mix: mix, alpha: alpha, typo: typo, words: words, wrap: wrap, drawLine: drawLine,
+      diamond: diamond, dot: dot, corner: corner, stamp: stamp
+    }
+  };
 })(this);

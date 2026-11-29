@@ -288,7 +288,7 @@ html, body { -webkit-user-select: auto; user-select: auto; }
 .link-btn { color: var(--accent); font-size: 14px; font-weight: 600; padding: 6px 2px; }
 
 /* thèmes : pastille = la page, entourée de sa bordure */
-.swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+.swatches { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
 .swatch {
   aspect-ratio: 1;
   max-width: 46px;
@@ -364,4 +364,84 @@ html, body { -webkit-user-select: auto; user-select: auto; }
 .toolbar { flex: none; grid-template-columns: repeat(3, 1fr); background: var(--bar-bg); border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .tool.is-active { color: var(--text); background: var(--surface); }
 @media (min-width: 700px) { .toolbar { grid-template-columns: repeat(3, 120px); justify-content: center; } }
-.toast { top: calc(var(--safe-top) + 70px); }
+.toast { top: calc(var(--safe-top) + 70px); bottom: auto; }
+
+/* ---------- Journal intime ---------- */
+.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.seg { min-height: 40px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--muted); }
+.seg[aria-checked="true"] { background: var(--surface-2); color: var(--text); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset; }
+
+.layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.layout-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px 9px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.layout-chip svg { width: 58px; height: 38px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.layout-chip svg .fill { fill: currentColor; fill-opacity: 0.35; }
+.layout-chip[aria-checked="true"] { border-color: var(--accent); background: var(--surface-2); color: var(--text); }
+
+.media-row { display: flex; align-items: center; gap: 14px; }
+.media-pick {
+  position: relative;
+  flex: none;
+  width: 74px;
+  height: 80px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: #f4f1e8;
+  border: 6px solid #f4f1e8;
+  border-bottom-width: 16px;
+  color: #8b8578;
+  overflow: hidden;
+  cursor: pointer;
+  transform: rotate(-3deg);
+}
+.media-pick svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.media-pick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.media-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.link-btn--muted { color: var(--muted); }
+
+.letter-wrap { position: relative; }
+.preview.is-journal .letter-wrap, .preview.is-journal .preview-hint { max-width: 1100px; }
+.preview.is-journal canvas { max-width: 1100px; }
+.photo-touch {
+  position: absolute;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 2px;
+}
+.photo-touch.is-empty { cursor: pointer; }
+.preview-hint { margin: 10px auto 0; font-size: 13px; color: var(--muted); text-align: center; }
+
+.status {
+  position: fixed;
+  top: calc(var(--safe-top) + 66px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 190px;
+  padding: 8px 14px 10px;
+  border-radius: 14px;
+  background: rgba(20, 24, 33, 0.9);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  z-index: 5;
+}
+.progress { display: block; height: 4px; margin-top: 7px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.progress-bar { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #c3a6ff, #6f93b8); transition: width 0.2s; }
+.spreads canvas + canvas { margin-top: 14px; }
+.sheet-preview.is-multi { justify-content: flex-start; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
+.sheet-preview.is-multi img { flex: none; max-width: 86%; scroll-snap-align: center; }

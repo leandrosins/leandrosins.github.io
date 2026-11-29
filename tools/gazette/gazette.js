@@ -20,11 +20,11 @@
     effect: 'gris',
     box: null,                       // { x, y, w, h } en fractions de la page
     busy: false,
-    exported: true
+    exported: true,
+    tab: 'anim'                      // 'anim' : placer l'animation · 'zone' : découper la fenêtre
   };
   var scene = $('#scene'), sctx = scene.getContext('2d'), stage = $('#stage');
   var bottomBars = $('#bottom-bars'), statusEl = $('#status'), toastEl = $('#toast');
-  var video = $('#video');
 
   // ---------- La page ----------
   $('#page-input').addEventListener('change', function (e) {
@@ -44,6 +44,7 @@
       x.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
       state.page = c;
+      resetZone();
       scene.width = c.width;
       scene.height = c.height;
       $('#empty').hidden = true;
@@ -57,122 +58,22 @@
     img.src = url;
   });
 
-  // ---------- L'animation : GIF ou vidéo ----------
+  // ---------- L'animation : GIF ou vidéo (lecture partagée : assets/js/anim-source.js) ----------
   $('#anim-input').addEventListener('change', function (e) {
     var file = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!file || state.busy) return;
-    if (/gif$/i.test(file.type) || /\.gif$/i.test(file.name)) loadGif(file);
-    else if (/^video\//.test(file.type)) loadVideo(file);
-    else if (/^image\//.test(file.type)) loadStill(file);
-    else toast('Choisissez un GIF ou une vidéo');
+    busy('Lecture…', 0.02);
+    AnimSource.load(file, { long: ANIM_LONG, maxFrames: MAX_FRAMES, maxSec: MAX_SEC, fps: VIDEO_FPS, onProgress: function (p, t) { progress(p, t); } })
+      .then(function (a) {
+        if (a.still) toast('Image fixe : choisissez plutôt un GIF ou une vidéo pour l’animer');
+        setAnim(a);
+      })
+      .catch(function (err) {
+        done();
+        toast(err && err.message === 'format' ? 'Choisissez un GIF ou une vidéo' : err && err.message === 'video' ? 'Vidéo illisible par ce navigateur' : 'Fichier illisible');
+      });
   });
-
-  function small(w, h) {
-    var k = Math.min(1, ANIM_LONG / Math.max(w, h));
-    return { w: Math.max(2, Math.round(w * k)), h: Math.max(2, Math.round(h * k)) };
-  }
-
-  function loadGif(file) {
-    busy('Lecture du GIF…', 0.1);
-    file.arrayBuffer().then(function (buf) {
-      var g = GifDecode.decode(buf);
-      // les délais d'un GIF varient : on rééchantillonne sur un pas régulier
-      var delays = g.frames.map(function (f) { return f.delay; }).sort(function (a, b) { return a - b; });
-      var dt = Math.min(20, Math.max(3, delays[delays.length >> 1]));
-      var total = Math.min(MAX_SEC * 100, g.frames.reduce(function (s, f) { return s + f.delay; }, 0));
-      var n = Math.max(1, Math.min(MAX_FRAMES, Math.round(total / dt)));
-      dt = total / n;
-      var S = small(g.w, g.h), full = document.createElement('canvas'), sm = document.createElement('canvas');
-      full.width = g.w; full.height = g.h; sm.width = S.w; sm.height = S.h;
-      var fx = full.getContext('2d'), mx = sm.getContext('2d', { willReadFrequently: true });
-      mx.imageSmoothingQuality = 'high';
-      var raw = [], cache = {}, t = 0, idx = 0, acc = g.frames[0].delay;
-      for (var i = 0; i < n; i++) {
-        var at = i * dt;
-        while (at >= acc && idx < g.frames.length - 1) { idx++; acc += g.frames[idx].delay; }
-        if (!cache[idx]) {
-          fx.putImageData(new ImageData(g.frames[idx].data, g.w, g.h), 0, 0);
-          mx.clearRect(0, 0, S.w, S.h);
-          mx.drawImage(full, 0, 0, S.w, S.h);
-          cache[idx] = mx.getImageData(0, 0, S.w, S.h).data;
-        }
-        raw.push(cache[idx]);
-      }
-      t = Math.round(dt);
-      setAnim({ w: S.w, h: S.h, raw: raw, delay: Math.max(2, t) });
-    }).catch(function () { done(); toast('GIF illisible'); });
-  }
-
-  function loadStill(file) {
-    var url = URL.createObjectURL(file), img = new Image();
-    img.onload = function () {
-      var S = small(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
-      c.width = S.w; c.height = S.h;
-      var x = c.getContext('2d');
-      x.drawImage(img, 0, 0, S.w, S.h);
-      URL.revokeObjectURL(url);
-      toast('Image fixe : choisissez plutôt un GIF ou une vidéo pour l’animer');
-      setAnim({ w: S.w, h: S.h, raw: [x.getImageData(0, 0, S.w, S.h).data], delay: 10 });
-    };
-    img.onerror = function () { URL.revokeObjectURL(url); toast('Image illisible'); };
-    img.src = url;
-  }
-
-  function loadVideo(file) {
-    busy('Lecture de la vidéo…', 0.02);
-    var url = URL.createObjectURL(file);
-    video.onloadedmetadata = function () {
-      video.onloadedmetadata = null;
-      if (!video.videoWidth) { fail(); return; }
-      var dur = isFinite(video.duration) && video.duration > 0 ? video.duration : MAX_SEC;
-      var n = Math.max(1, Math.min(MAX_FRAMES, Math.floor(Math.min(dur, MAX_SEC) * VIDEO_FPS)));
-      var S = small(video.videoWidth, video.videoHeight), c = document.createElement('canvas');
-      c.width = S.w; c.height = S.h;
-      var x = c.getContext('2d', { willReadFrequently: true });
-      x.imageSmoothingQuality = 'high';
-      var raw = [];
-      (function grab(i) {
-        if (i >= n) {
-          URL.revokeObjectURL(url);
-          video.removeAttribute('src');
-          video.load();
-          setAnim({ w: S.w, h: S.h, raw: raw, delay: Math.round(100 / VIDEO_FPS) });
-          return;
-        }
-        seekTo(Math.min(dur - 0.001, i / VIDEO_FPS)).then(function () {
-          x.drawImage(video, 0, 0, S.w, S.h);
-          raw.push(x.getImageData(0, 0, S.w, S.h).data);
-          progress((i + 1) / n, 'Images ' + (i + 1) + ' / ' + n);
-          grab(i + 1);
-        });
-      })(0);
-    };
-    video.onerror = fail;
-    function fail() { video.onerror = null; URL.revokeObjectURL(url); done(); toast('Vidéo illisible par ce navigateur'); }
-    video.src = url;
-    video.load();
-  }
-
-  // Saut précis dans la vidéo (comme dans GIF-moi encore)
-  function seekTo(t) {
-    return new Promise(function (resolve) {
-      var finished = false, gotSeek = false, gotFrame = !video.requestVideoFrameCallback;
-      function finish(force) {
-        if (finished || (!force && !(gotSeek && gotFrame))) return;
-        finished = true;
-        clearTimeout(guard);
-        video.removeEventListener('seeked', onSeeked);
-        resolve();
-      }
-      function onSeeked() { gotSeek = true; finish(); setTimeout(function () { gotFrame = true; finish(); }, 90); }
-      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(function () { gotFrame = true; finish(); });
-      video.addEventListener('seeked', onSeeked);
-      var guard = setTimeout(function () { finish(true); }, 3000);
-      if (Math.abs(video.currentTime - t) < 1e-4) t += 1e-4;
-      video.currentTime = Math.max(0, t);
-    });
-  }
 
   function setAnim(a) {
     done();
@@ -181,7 +82,8 @@
     // emplacement par défaut : centré, la moitié de la largeur de la page
     var P = state.page, ar = a.w / a.h, w = 0.5, h = w * P.width / ar / P.height;
     if (h > 0.6) { h = 0.6; w = h * P.height * ar / P.width; }
-    if (!state.box) state.box = { x: (1 - w) / 2, y: (1 - h) / 2, w: w, h: h };
+    if (zone.bbox) fitBoxToZone();
+    else if (!state.box) state.box = { x: (1 - w) / 2, y: (1 - h) / 2, w: w, h: h };
     touched();
     syncUI();
     layout();
@@ -254,17 +156,27 @@
 
   function px() { return scene.width / Math.max(1, scene.getBoundingClientRect().width); }
 
-  function render() {
-    var W = scene.width, H = scene.height, a = state.anim;
-    sctx.drawImage(state.page, 0, 0);
+  // l'animation, puis la page percée par-dessus : elle n'apparaît que dans la zone
+  function drawAnim(c, i) {
+    var a = state.anim;
     if (!a || !a.shown) return;
-    var r = boxPx(W, H);
-    sctx.save();
-    sctx.beginPath(); sctx.rect(r.x, r.y, r.w, r.h); sctx.clip();
-    drawCover(sctx, a.shown[frameIdx % a.shown.length], a.w, a.h, r);
-    sctx.restore();
+    var r = boxPx(state.page.width, state.page.height);
+    c.save();
+    c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip();
+    drawCover(c, a.shown[i % a.shown.length], a.w, a.h, r);
+    c.restore();
+  }
+
+  function render() {
+    var a = state.anim;
+    sctx.drawImage(state.page, 0, 0);
+    drawAnim(sctx, frameIdx);
+    if (zone.bbox) sctx.drawImage(zone.holed, 0, 0);
     if (state.busy) return;
     var k = px();
+    if (state.tab === 'zone') { renderZone(k); return; }
+    if (!a || !a.shown) return;
+    var r = boxPx(scene.width, scene.height);
     sctx.save();
     sctx.lineWidth = 2 * k;
     sctx.setLineDash([7 * k, 5 * k]);
@@ -312,7 +224,9 @@
   });
 
   stage.addEventListener('pointerdown', function (e) {
-    if (!state.box || state.busy) return;
+    if (!state.page || state.busy) return;
+    if (state.tab === 'zone') { zoneDown(e); return; }
+    if (!state.box) return;
     try { stage.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     var b = state.box, q = toPage(e.clientX, e.clientY), r = scene.getBoundingClientRect();
@@ -327,6 +241,7 @@
     }
   });
   stage.addEventListener('pointermove', function (e) {
+    if (zone.press) { zoneMove(e); return; }
     if (!pointers.has(e.pointerId) || !gesture) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     var b = state.box, g = gesture, q = toPage(e.clientX, e.clientY);
@@ -348,6 +263,7 @@
     }
   });
   function endPointer(e) {
+    if (zone.press) { zoneUp(e); return; }
     if (!pointers.delete(e.pointerId)) return;
     var g = gesture;
     gesture = pointers.size ? { type: 'settle' } : null;
@@ -359,7 +275,7 @@
   stage.addEventListener('pointerup', endPointer);
   stage.addEventListener('pointercancel', endPointer);
   stage.addEventListener('wheel', function (e) {
-    if (!state.box || state.busy) return;
+    if (!state.box || state.busy || state.tab !== 'anim') return;
     e.preventDefault();
     var b = state.box, k = Math.exp(-e.deltaY * 0.0015), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     b.w = clamp(b.w * k, 0.05, 2); b.h = clamp(b.h * k, 0.05, 2);
@@ -379,6 +295,268 @@
 
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
 
+  // ---------- Zone : la fenêtre découpée dans la page ----------
+  // Chaque sélection (baguette, rectangle, ovale) est gardée dans une liste :
+  // on peut annuler la dernière, et la tolérance recalcule la dernière baguette.
+  var zone = {
+    tool: 'wand', ops: [], press: null, draft: null, pending: 0,
+    data: null, mask: null, holed: null, tint: null, tmp: null, bbox: null
+  };
+  var tolInput = $('#tol');
+
+  function canvasOf(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+  function resetZone() {
+    var P = state.page;
+    zone.ops = [];
+    zone.draft = null;
+    zone.data = P.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, P.width, P.height).data;
+    zone.mask = canvasOf(P.width, P.height);
+    zone.holed = canvasOf(P.width, P.height);
+    zone.tint = canvasOf(P.width, P.height);
+    zone.tmp = null;
+    rebuildZone();
+  }
+
+  // Baguette magique : remplissage des pixels voisins de couleur proche
+  function wandBits(op) {
+    var W = state.page.width, H = state.page.height, d = zone.data;
+    var s = (op.y * W + op.x) * 4, r0 = d[s], g0 = d[s + 1], b0 = d[s + 2];
+    var t = op.tol * 1.6, bits = new Uint8Array(W * H), stack = new Int32Array(W * H), sp = 0;
+    var x0 = op.x, x1 = op.x, y0 = op.y, y1 = op.y;
+    function near(j) {
+      var o = j * 4;
+      return Math.abs(d[o] - r0) <= t && Math.abs(d[o + 1] - g0) <= t && Math.abs(d[o + 2] - b0) <= t;
+    }
+    function push(j) { if (!bits[j] && near(j)) { bits[j] = 1; stack[sp++] = j; } }
+    bits[op.y * W + op.x] = 1;
+    stack[sp++] = op.y * W + op.x;
+    while (sp) {
+      var i = stack[--sp], x = i % W, y = (i - x) / W;
+      if (x < x0) x0 = x; else if (x > x1) x1 = x;
+      if (y < y0) y0 = y; else if (y > y1) y1 = y;
+      if (x > 0) push(i - 1);
+      if (x < W - 1) push(i + 1);
+      if (y > 0) push(i - W);
+      if (y < H - 1) push(i + W);
+    }
+    // un pixel de plus tout autour : avale le liseré adouci des bords
+    var out = bits.slice();
+    for (var yy = y0; yy <= y1; yy++) {
+      for (var xx = x0; xx <= x1; xx++) {
+        var j = yy * W + xx;
+        if (!bits[j]) continue;
+        if (xx > 0) out[j - 1] = 1;
+        if (xx < W - 1) out[j + 1] = 1;
+        if (yy > 0) out[j - W] = 1;
+        if (yy < H - 1) out[j + W] = 1;
+      }
+    }
+    op.box = { x0: Math.max(0, x0 - 1), y0: Math.max(0, y0 - 1), x1: Math.min(W, x1 + 2), y1: Math.min(H, y1 + 2) };
+    return out;
+  }
+
+  function shapeBox(op) {
+    var W = state.page.width, H = state.page.height;
+    return {
+      x0: clamp(Math.floor(Math.min(op.x0, op.x1)), 0, W), y0: clamp(Math.floor(Math.min(op.y0, op.y1)), 0, H),
+      x1: clamp(Math.ceil(Math.max(op.x0, op.x1)), 0, W), y1: clamp(Math.ceil(Math.max(op.y0, op.y1)), 0, H)
+    };
+  }
+  function shapePath(c, op) {
+    var x = Math.min(op.x0, op.x1), y = Math.min(op.y0, op.y1), w = Math.abs(op.x1 - op.x0), h = Math.abs(op.y1 - op.y0);
+    c.beginPath();
+    if (op.type === 'oval') c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    else c.rect(x, y, w, h);
+  }
+
+  function rebuildZone() {
+    var P = state.page, W = P.width, H = P.height, m = zone.mask.getContext('2d');
+    m.clearRect(0, 0, W, H);
+    m.fillStyle = '#000';
+    var bb = null;
+    zone.ops.forEach(function (op) {
+      if (op.type === 'wand') {
+        if (!op.bits) op.bits = wandBits(op);
+        var b = op.box, bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+        if (!zone.tmp || zone.tmp.width < bw || zone.tmp.height < bh) zone.tmp = canvasOf(Math.max(bw, zone.tmp ? zone.tmp.width : 0), Math.max(bh, zone.tmp ? zone.tmp.height : 0));
+        var id = new ImageData(bw, bh), a = id.data;
+        for (var y = 0; y < bh; y++) {
+          for (var x = 0, j = (b.y0 + y) * W + b.x0, o = y * bw * 4 + 3; x < bw; x++, j++, o += 4) if (op.bits[j]) a[o] = 255;
+        }
+        var tx = zone.tmp.getContext('2d');
+        tx.clearRect(0, 0, bw, bh);
+        tx.putImageData(id, 0, 0);
+        m.drawImage(zone.tmp, 0, 0, bw, bh, b.x0, b.y0, bw, bh);
+      } else {
+        op.box = shapeBox(op);
+        shapePath(m, op);
+        m.fill();
+      }
+      var q = op.box;
+      if (q.x1 > q.x0 && q.y1 > q.y0) {
+        bb = bb ? { x0: Math.min(bb.x0, q.x0), y0: Math.min(bb.y0, q.y0), x1: Math.max(bb.x1, q.x1), y1: Math.max(bb.y1, q.y1) } : { x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1 };
+      }
+    });
+    zone.bbox = bb;
+    // la page percée là où la zone est sélectionnée
+    var h = zone.holed.getContext('2d');
+    h.clearRect(0, 0, W, H);
+    h.drawImage(P, 0, 0);
+    h.globalCompositeOperation = 'destination-out';
+    h.drawImage(zone.mask, 0, 0);
+    h.globalCompositeOperation = 'source-over';
+    // teinte pour voir la sélection dans l'onglet Zone
+    var t = zone.tint.getContext('2d');
+    t.clearRect(0, 0, W, H);
+    t.drawImage(zone.mask, 0, 0);
+    t.globalCompositeOperation = 'source-in';
+    t.fillStyle = '#ff4f8b';
+    t.fillRect(0, 0, W, H);
+    t.globalCompositeOperation = 'source-over';
+    syncZoneUI();
+  }
+
+  function addOp(op) {
+    var first = !zone.bbox;
+    zone.ops.push(op);
+    rebuildZone();
+    if (!zone.bbox) { zone.ops.pop(); rebuildZone(); return; }
+    if (first && state.anim) fitBoxToZone();
+    touched();
+  }
+
+  // place l'animation pour couvrir toute la zone, sans la déformer
+  function fitBoxToZone() {
+    var a = state.anim, b = zone.bbox, P = state.page;
+    if (!a || !b) return;
+    var bw = (b.x1 - b.x0) * 1.04, bh = (b.y1 - b.y0) * 1.04, ar = a.w / a.h;
+    var w = Math.max(bw, bh * ar), h = w / ar, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+    state.box = { x: (cx - w / 2) / P.width, y: (cy - h / 2) / P.height, w: w / P.width, h: h / P.height };
+  }
+
+  function pagePx(e) {
+    var q = toPage(e.clientX, e.clientY);
+    return { x: q[0] * state.page.width, y: q[1] * state.page.height };
+  }
+  function zoneDown(e) {
+    if (zone.press) return;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
+    var p = pagePx(e);
+    zone.press = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: p.x, y: p.y };
+    if (zone.tool !== 'wand') zone.draft = { type: zone.tool, x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+  }
+  function zoneMove(e) {
+    if (e.pointerId !== zone.press.id || !zone.draft) return;
+    var p = pagePx(e);
+    zone.draft.x1 = p.x;
+    zone.draft.y1 = p.y;
+  }
+  function zoneUp(e) {
+    var pr = zone.press;
+    if (e.pointerId !== pr.id) return;
+    zone.press = null;
+    var d = zone.draft;
+    zone.draft = null;
+    if (e.type !== 'pointerup') return;
+    var moved = Math.hypot(e.clientX - pr.sx, e.clientY - pr.sy);
+    if (zone.tool === 'wand') {
+      var W = state.page.width, H = state.page.height;
+      if (moved > 12 || pr.x < 0 || pr.y < 0 || pr.x >= W || pr.y >= H) return;
+      addOp({ type: 'wand', x: Math.floor(pr.x), y: Math.floor(pr.y), tol: +tolInput.value });
+    } else if (moved > 10) {
+      var p = pagePx(e);
+      d.x1 = p.x;
+      d.y1 = p.y;
+      addOp(d);
+    }
+  }
+
+  function renderZone(k) {
+    sctx.save();
+    sctx.globalAlpha = 0.38;
+    sctx.drawImage(zone.tint, 0, 0);
+    sctx.restore();
+    if (!zone.draft) return;
+    sctx.save();
+    shapePath(sctx, zone.draft);
+    sctx.fillStyle = 'rgba(255,79,139,0.25)';
+    sctx.fill();
+    sctx.lineWidth = 2 * k;
+    sctx.setLineDash([7 * k, 5 * k]);
+    sctx.strokeStyle = '#ffffff';
+    sctx.stroke();
+    sctx.restore();
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-zone]'), function (b) {
+    b.addEventListener('click', function () {
+      zone.tool = b.dataset.zone;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-zone]'), function (o) {
+        o.classList.toggle('is-active', o === b);
+        o.setAttribute('aria-pressed', o === b ? 'true' : 'false');
+      });
+      syncZoneUI();
+    });
+  });
+  // le curseur affine la dernière baguette
+  tolInput.addEventListener('input', function () {
+    $('#tol-out').textContent = tolInput.value;
+    var last = zone.ops[zone.ops.length - 1];
+    if (!last || last.type !== 'wand') return;
+    last.tol = +tolInput.value;
+    last.bits = null;
+    if (zone.pending) return;
+    zone.pending = requestAnimationFrame(function () { zone.pending = 0; rebuildZone(); touched(); });
+  });
+  $('#btn-zone-undo').addEventListener('click', function () {
+    if (!zone.ops.length) return;
+    zone.ops.pop();
+    rebuildZone();
+    touched();
+  });
+  $('#btn-zone-clear').addEventListener('click', function () {
+    if (!zone.ops.length) return;
+    zone.ops = [];
+    rebuildZone();
+    touched();
+    toast('Zone effacée : l’animation repasse devant');
+  });
+
+  function syncZoneUI() {
+    var n = zone.ops.length, last = zone.ops[n - 1];
+    $('#btn-zone-undo').disabled = !n;
+    $('#btn-zone-clear').disabled = !n;
+    $('#tol-row').hidden = zone.tool !== 'wand';
+    if (last && last.type === 'wand' && +tolInput.value !== last.tol) {
+      tolInput.value = last.tol;
+      $('#tol-out').textContent = last.tol;
+    }
+    $('#zone-hint').textContent = zone.tool === 'wand'
+      ? (last && last.type === 'wand' ? 'Le curseur affine la dernière zone touchée.' : 'Touchez une zone de couleur unie : l’animation apparaîtra à travers.')
+      : 'Tracez ' + (zone.tool === 'oval' ? 'un ovale' : 'un rectangle') + ' du doigt sur la page.';
+    $('#anim-hint').textContent = zone.bbox
+      ? 'L’animation passe derrière la page, visible dans la zone · glissez pour la placer · coin pour la taille'
+      : 'Glissez l’animation pour la placer · coin pour la taille · 2 doigts pour agrandir';
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) {
+    b.addEventListener('click', function () {
+      if (state.busy) return;
+      state.tab = b.dataset.tab;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (o) {
+        o.classList.toggle('is-active', o === b);
+        o.setAttribute('aria-pressed', o === b ? 'true' : 'false');
+      });
+      $('#panel-anim').hidden = state.tab !== 'anim';
+      $('#panel-zone').hidden = state.tab !== 'zone';
+      zone.press = zone.draft = null;
+      pointers.clear();
+      gesture = null;
+      layout();
+    });
+  });
+
   // ---------- Création du GIF ----------
   var worker = null;
   $('#btn-save').addEventListener('click', function () {
@@ -389,12 +567,18 @@
     var x0 = Math.max(0, Math.floor(r.x)), y0 = Math.max(0, Math.floor(r.y));
     var x1 = Math.min(W, Math.ceil(r.x + r.w)), y1 = Math.min(H, Math.ceil(r.y + r.h));
     if (x1 - x0 < 2 || y1 - y0 < 2) { toast('L’animation est hors de la page'); return; }
+    // derrière la page : seule la partie sous la zone bouge
+    var zb = zone.bbox;
+    if (zb) {
+      x0 = Math.max(x0, zb.x0); y0 = Math.max(y0, zb.y0);
+      x1 = Math.min(x1, zb.x1); y1 = Math.min(y1, zb.y1);
+      if (x1 - x0 < 2 || y1 - y0 < 2) { toast('L’animation n’est pas sous la zone'); return; }
+    }
     // trop de pixels pour la mémoire du téléphone : tout est réduit d'autant
     var k = Math.min(1, Math.sqrt(BOX_BUDGET / ((x1 - x0) * (y1 - y0) * n)));
     var oW = Math.max(2, Math.round(W * k)), oH = Math.max(2, Math.round(H * k));
-    var R = { x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k };
-    var bx = Math.max(0, Math.floor(R.x)), by = Math.max(0, Math.floor(R.y));
-    var bw = Math.min(oW, Math.ceil(R.x + R.w)) - bx, bh = Math.min(oH, Math.ceil(R.y + R.h)) - by;
+    var bx = Math.floor(x0 * k), by = Math.floor(y0 * k);
+    var bw = Math.min(oW, Math.ceil(x1 * k)) - bx, bh = Math.min(oH, Math.ceil(y1 * k)) - by;
 
     busy('Préparation…', 0);
     var bgC = document.createElement('canvas');
@@ -413,11 +597,9 @@
       // la page sous l'animation (pour les GIF transparents), puis l'image i
       fx.setTransform(1, 0, 0, 1, 0, 0);
       fx.drawImage(bgC, bx, by, bw, bh, 0, 0, bw, bh);
-      fx.save();
-      fx.translate(-bx, -by);
-      fx.beginPath(); fx.rect(R.x, R.y, R.w, R.h); fx.clip();
-      drawCover(fx, a.shown[i], a.w, a.h, R);
-      fx.restore();
+      fx.setTransform(k, 0, 0, k, -bx, -by);
+      drawAnim(fx, i);
+      if (zb) fx.drawImage(zone.holed, 0, 0);
       frames.push(fx.getImageData(0, 0, bw, bh).data.buffer);
       progress((i + 1) / n * 0.3, 'Images ' + (i + 1) + ' / ' + n);
       if (i % 8 === 7) setTimeout(function () { step(i + 1); }, 0); else step(i + 1);
@@ -426,7 +608,7 @@
 
   function encode(bg, W, H, box, frames, delay) {
     progress(0.3, 'Encodage du GIF…');
-    worker = new Worker('gazette-worker.js');
+    worker = new Worker('../../assets/js/gif-compose-worker.js');
     worker.onmessage = function (e) {
       var m = e.data;
       if (m.type === 'progress') { progress(0.3 + m.p * 0.7, m.attempt ? 'Encodage (version plus légère)…' : 'Encodage du GIF…'); return; }

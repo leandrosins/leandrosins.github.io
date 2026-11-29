@@ -1,4 +1,4 @@
-/* Gazette-moi — encodeur GIF (Web Worker). L'encodeur est celui de GIF-moi encore,
+/* Encodeur GIF « page fixe + zone animée » (Web Worker), partagé par Gazette-moi et le Story Maker. L'encodeur est celui de GIF-moi encore,
  * écrit à la main : aucune bibliothèque externe.
  *
  * Reçoit : { bg: ArrayBuffer RGBA (la page, W × H), W, H, box: { x, y, w, h },

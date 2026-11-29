@@ -1,6 +1,6 @@
 // Service worker : met tout le site en cache pour un usage 100 % hors ligne.
 // Pensez à incrémenter VERSION à chaque modification des fichiers listés.
-var VERSION = 'v32';
+var VERSION = 'v39';
 var CACHE = 'leandro-tools-' + VERSION;
 var FILES = [
   './',
@@ -9,6 +9,9 @@ var FILES = [
   'assets/css/home.css',
   'assets/js/register-sw.js',
   'assets/js/home.js',
+  'assets/js/gif-decode.js',
+  'assets/js/anim-source.js',
+  'assets/js/gif-compose-worker.js',
   'assets/icons/icon.svg',
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',
@@ -60,6 +63,7 @@ var FILES = [
   'tools/story/story.css',
   'tools/story/story.js',
   'tools/story/letter.js',
+  'tools/story/diary.js',
   'tools/noel/',
   'tools/noel/index.html',
   'tools/noel/noel.css',
@@ -69,8 +73,6 @@ var FILES = [
   'tools/gazette/index.html',
   'tools/gazette/gazette.css',
   'tools/gazette/gazette.js',
-  'tools/gazette/gif-decode.js',
-  'tools/gazette/gazette-worker.js',
   'assets/fonts/ebgaramond.woff',
   'assets/fonts/ebgaramond-italic.woff',
   'assets/fonts/lora.woff',

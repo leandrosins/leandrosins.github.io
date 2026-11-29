@@ -404,3 +404,26 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border-radius
 .modes--3 { grid-template-columns: repeat(3, 1fr); }
 .step-btn { display: flex; width: 100%; min-height: 48px; }
 .controls .hint { margin-top: 6px; }
+.tabs { display: flex; justify-content: center; gap: 22px; margin-bottom: 8px; }
+.tab {
+  position: relative;
+  padding: 4px 2px 6px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.tab.is-active { color: var(--text); }
+.tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.mode svg { width: 17px; height: 17px; margin-right: 5px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#tol-row { margin-top: 6px; }
+.zone-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.zone-actions .btn { min-height: 38px; font-size: 14px; }
+.zone-actions .btn:disabled { opacity: 0.4; }
+.modes--3 .mode { font-size: 14px; }

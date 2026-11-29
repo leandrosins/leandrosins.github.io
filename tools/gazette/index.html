@@ -51,17 +51,48 @@
 
     <div class="bottom-bars" id="bottom-bars" hidden>
       <div class="controls">
-        <label class="btn btn-primary step-btn" for="anim-input" id="anim-step">
-          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>
-          2. Choisir le GIF ou la vidéo
-        </label>
-        <div id="anim-controls" hidden>
-          <div class="modes modes--3" role="group" aria-label="Effet">
-            <button type="button" class="mode is-active" data-effect="gris" aria-pressed="true">Gris</button>
-            <button type="button" class="mode" data-effect="sepia" aria-pressed="false">Sépia</button>
-            <button type="button" class="mode" data-effect="couleur" aria-pressed="false">Couleur</button>
+        <div class="tabs" role="group" aria-label="Réglage">
+          <button type="button" class="tab is-active" data-tab="anim" aria-pressed="true">Animation</button>
+          <button type="button" class="tab" data-tab="zone" aria-pressed="false">Zone</button>
+        </div>
+
+        <div class="panel" id="panel-anim">
+          <label class="btn btn-primary step-btn" for="anim-input" id="anim-step">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>
+            2. Choisir le GIF ou la vidéo
+          </label>
+          <div id="anim-controls" hidden>
+            <div class="modes modes--3" role="group" aria-label="Effet">
+              <button type="button" class="mode is-active" data-effect="gris" aria-pressed="true">Gris</button>
+              <button type="button" class="mode" data-effect="sepia" aria-pressed="false">Sépia</button>
+              <button type="button" class="mode" data-effect="couleur" aria-pressed="false">Couleur</button>
+            </div>
+            <p class="hint" id="anim-hint">Glissez l’animation pour la placer · coin pour la taille · 2 doigts pour agrandir</p>
           </div>
-          <p class="hint">Glissez la photo pour la placer · coin pour la taille · 2 doigts pour agrandir</p>
+        </div>
+
+        <div class="panel" id="panel-zone" hidden>
+          <div class="modes modes--3" role="group" aria-label="Outil de sélection">
+            <button type="button" class="mode is-active" data-zone="wand" aria-pressed="true">
+              <svg viewBox="0 0 24 24"><path d="M4 20L15 9"/><path d="M17 3v3M17 12v3M11 9h3M20 9h3"/><path d="M19.5 5.5l-1.4 1.4M19.5 12.5l-1.4-1.4"/></svg>Baguette
+            </button>
+            <button type="button" class="mode" data-zone="rect" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Rectangle
+            </button>
+            <button type="button" class="mode" data-zone="oval" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></svg>Ovale
+            </button>
+          </div>
+          <label class="slider" id="tol-row">
+            <span class="slider-label">Tolérance</span>
+            <input type="range" id="tol" min="0" max="100" step="1" value="30" aria-label="Tolérance de la baguette">
+            <output id="tol-out">30</output>
+          </label>
+          <div class="zone-actions">
+            <button type="button" class="btn btn-ghost" id="btn-zone-undo" disabled>Annuler</button>
+            <button type="button" class="btn btn-ghost" id="btn-zone-clear" disabled>Tout effacer</button>
+          </div>
+          <p class="hint" id="zone-hint"></p>
         </div>
       </div>
       <nav class="toolbar toolbar--3" aria-label="Actions">
@@ -101,8 +132,8 @@
 
   <input type="file" id="page-input" accept="image/*" hidden>
   <input type="file" id="anim-input" accept="image/gif,video/*" hidden>
-  <video id="video" muted playsinline preload="auto" hidden></video>
-  <script src="gif-decode.js"></script>
+  <script src="../../assets/js/gif-decode.js"></script>
+  <script src="../../assets/js/anim-source.js"></script>
   <script src="gazette.js"></script>
   <script src="../../assets/js/register-sw.js"></script>
 </body>
