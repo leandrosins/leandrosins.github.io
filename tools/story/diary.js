@@ -19,7 +19,7 @@
   var MAX_AREA = 16e6;                  // au-delà, l'image est réduite (limite des canvas sur iPhone)
   var B = 44;                           // bord de la couverture autour des pages
   var MARGIN = 92;                      // marge rouge, depuis le bord gauche de la page
-  var TEXT_IN = 114, TEXT_OUT = 60;     // début et fin du texte, depuis le bord gauche / droit de la page
+  var TEXT_IN = 106, TEXT_OUT = 60;     // début et fin du texte, depuis le bord gauche / droit de la page
   var TOP = B + 66;                     // première ligne du carnet
 
   var CW, PW, DW;                       // colonne de texte, page, double page (selon le texte)
@@ -69,7 +69,7 @@
     // tailles du texte et du tampon (en bas à droite de la fin du texte)
     var body, LH, titleSize, R, nameSize, stampU;
     function setSize() {
-      body = 31 * F.size;
+      body = 34 * F.size;
       LH = Math.round(body * 1.62);
       titleSize = Math.min(48 * F.size, LH * 1.45);
       R = 62;
@@ -81,11 +81,15 @@
         stampU = 1 + Math.ceil((2 * R + 30 + (name ? 24 + nameSize * 1.1 : 0)) / LH);
       }
     }
-    function maxColumn() { m.font = U.font(F, body); return Math.ceil(m.measureText(LINE_SAMPLE).width); }
+    // la colonne est mesurée à 31 px : à 34 px, le texte est plus gros et la ligne contient ~10 % de signes en moins
+    function maxColumn() { m.font = U.font(F, 31 * F.size); return Math.ceil(m.measureText(LINE_SAMPLE).width); }
     var media = data.media;
     var showPol = !!media || (!!data.preview && mode !== 'flow');
     var rot = mode === 'right' ? 0.04 : -0.04;
     var textPage = mode === 'right' ? 1 : 0;
+    // « Texte suivi » : la largeur de colonne (donc la taille du texte) est calculée comme pour
+    // « texte à gauche », pour que les trois agencements aient la même typographie.
+    var sizing = false, showPolL = !!media || !!data.preview;
 
     // mise en page pour une largeur de colonne donnée
     function build(cw) {
@@ -115,14 +119,15 @@
       });
 
       var P = polaroidSize();
-      var polU = showPol ? Math.ceil((P.ch * Math.cos(rot) + P.cw * Math.abs(Math.sin(rot)) + 70) / LH) + 1 : 0;
+      var polU = (showPol || (sizing && showPolL)) ? Math.ceil((P.ch * Math.cos(rot) + P.cw * Math.abs(Math.sin(rot)) + 70) / LH) + 1 : 0;
 
       // Répartition sur les pages : page globale gp = 2 × double page + côté (0 gauche, 1 droite).
       // « Texte à gauche / à droite » : sur la 1re double page, l'autre côté est réservé à la photo ;
       // les doubles pages suivantes sont entièrement écrites. « Texte suivi » : la photo vient après le texte.
       // La photo est centrée verticalement dans la place qui reste.
       function place(N, S) {
-        var photoPage = mode !== 'flow' && showPol ? 1 - textPage : -1, pages = [];
+        var reserve = mode !== 'flow' ? showPol : sizing && showPolL;
+        var photoPage = reserve ? 1 - textPage : -1, pages = [];
         for (var gp = 0; gp < 2 * S; gp++) if (gp !== photoPage) pages.push(gp);
         var out = [], ti = 0, u = 0, last = 0;
         function next() { ti++; u = 0; return ti < pages.length; }
@@ -147,10 +152,10 @@
           r.stamp = { gp: pages[ti], u: at };
           r.extra = Math.max(0, at + stampU - N);
         }
-        if (showPol && polU > N) return null;
+        if (polU > N) return null;
         if (!showPol || photoPage >= 0) {
           putStamp(u);
-          if (showPol) r.pol = { gp: photoPage, u: Math.floor((N - polU) / 2) };
+          if (photoPage >= 0) r.pol = { gp: photoPage, u: Math.floor((N - polU) / 2) };
         } else if (u + stU + polU <= N) {
           // texte suivi : tampon puis photo, centrée dans la place qui reste
           putStamp(u);
@@ -177,22 +182,22 @@
     function linesFor() { return Math.floor((Math.round(DW / RATIO) - TOP - 62 - B) / LH); }
     function tryFit(w, S) { var g = build(w), r = g.place(linesFor(), S); return r ? { g: g, r: r } : null; }
 
-    // Une seule double page si possible, avec la colonne la plus étroite qui suffit (≤ ~70 signes) ;
-    // sinon plusieurs doubles pages (MAX_SPREADS au plus) à ~70 signes par ligne ;
-    // au-delà, les lignes s'allongent sur MAX_SPREADS doubles pages.
+    // Colonne fixe à ~70 signes par ligne, quel que soit le texte et l'agencement (même typographie
+    // partout) ; un texte court laisse simplement des lignes vides. Plusieurs doubles pages si besoin
+    // (MAX_SPREADS au plus) ; au-delà, les lignes s'allongent sur MAX_SPREADS doubles pages.
     setSize();
-    var cwMax = Math.max(MIN_CW, maxColumn()), cw = MIN_CW, S = 1;
+    sizing = mode === 'flow';
+    var cwMax = Math.max(MIN_CW, maxColumn()), cw = cwMax, S = 1;
     function search(lo, hi, n) {
       while (hi - lo > 8) { var mid = Math.round((lo + hi) / 2); if (tryFit(mid, n)) hi = mid; else lo = mid; }
       return hi;
     }
-    if (!tryFit(MIN_CW, 1)) {
-      if (tryFit(cwMax, 1)) cw = search(MIN_CW, cwMax, 1);
-      else {
-        cw = cwMax;
-        for (S = 2; S < MAX_SPREADS && !tryFit(cwMax, S); S++) { /* une double page de plus */ }
-        if (!tryFit(cwMax, S)) cw = tryFit(MAX_CW, S) ? search(cwMax, MAX_CW, S) : MAX_CW;
-      }
+    for (S = 1; S < MAX_SPREADS && !tryFit(cwMax, S); S++) { /* une double page de plus */ }
+    if (!tryFit(cwMax, S)) cw = tryFit(MAX_CW, S) ? search(cwMax, MAX_CW, S) : MAX_CW;
+    if (sizing) {
+      // même colonne que « texte à gauche » ; le texte suivi peut demander moins de doubles pages
+      sizing = false;
+      for (S = 1; S < MAX_SPREADS && !tryFit(cw, S); S++) { /* une double page de plus */ }
     }
     var fit = tryFit(cw, S), N = linesFor();
     while (!fit) { N++; fit = (function () { var g = build(cw), r = g.place(N, S); return r ? { g: g, r: r } : null; })(); }
@@ -205,7 +210,7 @@
     var P = fit.g.P, polU = fit.g.polU, plan = fit.r;
     var spread = Math.min(plan.spreads - 1, Math.max(0, opts.spread || 0));
     function onSpread(e) { return e && Math.floor(e.gp / 2) === spread; }
-    function baseline(u) { return TOP + (u + 1) * LH - LH * 0.22; }
+    function baseline(u) { return TOP + (u + 1) * LH - LH * 0.11; }
 
     // --- dessin
     // opts.maxW / opts.maxH : taille maximale de l'image (un GIF pour X : 1280 × 1080 au plus)
@@ -224,7 +229,7 @@
       if (it.kind === 'title') {
         c.font = U.font(F, titleSize, F.title);
         c.fillStyle = T.ink;
-        U.drawLine(c, it.line, x, TOP + (e.u + 2) * LH - LH * 0.24, false);
+        U.drawLine(c, it.line, x, TOP + (e.u + 2) * LH - LH * 0.12, false);
       } else if (it.kind === 'swash') {
         swash(c, T, x, TOP + e.u * LH + LH * 0.3);
       } else if (it.kind === 'line') {
