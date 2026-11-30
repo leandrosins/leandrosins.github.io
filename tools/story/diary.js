@@ -35,8 +35,9 @@
   function colX(p) { return pageX(p) + TEXT_IN; }
 
   // ---------- Polaroïd ----------
-  function polaroidSize() {
-    var cw = Math.round(Math.max(470, PW * 0.6)), b = Math.round(cw * 0.06), ww = cw - 2 * b, wh = Math.round(ww * 1.06), bottom = Math.round(cw * 0.22);
+  var POL_MIN = 0.6;                    // texte suivi : le polaroïd peut rétrécir jusque-là pour rester sur la page du texte
+  function polaroidSize(scale) {
+    var cw = Math.round(Math.max(470, PW * 0.6) * (scale || 1)), b = Math.round(cw * 0.06), ww = cw - 2 * b, wh = Math.round(ww * 1.06), bottom = Math.round(cw * 0.22);
     return { cw: cw, ch: b + wh + bottom, b: b, ww: ww, wh: wh, bottom: bottom };
   }
 
@@ -119,7 +120,16 @@
       });
 
       var P = polaroidSize();
-      var polU = (showPol || (sizing && showPolL)) ? Math.ceil((P.ch * Math.cos(rot) + P.cw * Math.abs(Math.sin(rot)) + 70) / LH) + 1 : 0;
+      function unitsOf(Q) { return Math.ceil((Q.ch * Math.cos(rot) + Q.cw * Math.abs(Math.sin(rot)) + 70) / LH) + 1; }
+      var polU = (showPol || (sizing && showPolL)) ? unitsOf(P) : 0;
+      var minP = polaroidSize(POL_MIN), minU = polU ? unitsOf(minP) : 0;
+      // le plus grand polaroïd (entre POL_MIN et 1) qui tient dans k lignes
+      function shrinkTo(k) {
+        var s = Math.min(1, ((k - 1) * LH - 70) / (P.ch * Math.cos(rot) + P.cw * Math.abs(Math.sin(rot))));
+        var Q = polaroidSize(s);
+        while (unitsOf(Q) > k && s > POL_MIN) { s -= 0.01; Q = polaroidSize(s); }
+        return { P: Q, u: unitsOf(Q) };
+      }
 
       // Répartition sur les pages : page globale gp = 2 × double page + côté (0 gauche, 1 droite).
       // « Texte à gauche / à droite » : sur la 1re double page, l'autre côté est réservé à la photo ;
@@ -160,10 +170,18 @@
           // texte suivi : tampon puis photo, centrée dans la place qui reste
           putStamp(u);
           r.pol = { gp: pages[ti], u: u + stU + Math.floor((N - u - stU - polU) / 2) };
-        } else if (u + polU <= N) {
-          // la photo tient sous le texte, pas avec le tampon : la photo d'abord, le tampon dessous
+        } else if (N - u - stU >= minU) {
+          // texte suivi : le polaroïd rétrécit un peu pour rester sous le texte et le tampon
+          putStamp(u);
+          var q = shrinkTo(N - u - stU);
+          r.P = q.P; r.polU = q.u;
+          r.pol = { gp: pages[ti], u: u + stU + Math.floor((N - u - stU - q.u) / 2) };
+        } else if (N - u >= minU) {
+          // pas la place pour les deux : le polaroïd (réduit si besoin) d'abord, le tampon dessous
+          var q2 = shrinkTo(N - u);
+          r.P = q2.P; r.polU = q2.u;
           r.pol = { gp: pages[ti], u: u };
-          putStamp(u + polU);
+          putStamp(u + q2.u);
         } else {
           // la photo passe à la page suivante ; le tampon reste sous le texte
           putStamp(u);
@@ -207,7 +225,7 @@
       fit.r = fit.g.place(N, S) || fit.r;
     }
     var H = Math.max(Math.round(DW / RATIO), Math.ceil(TOP + N * LH + 62 + B));
-    var P = fit.g.P, polU = fit.g.polU, plan = fit.r;
+    var plan = fit.r, P = plan.P || fit.g.P, polU = plan.polU || fit.g.polU;
     var spread = Math.min(plan.spreads - 1, Math.max(0, opts.spread || 0));
     function onSpread(e) { return e && Math.floor(e.gp / 2) === spread; }
     function baseline(u) { return TOP + (u + 1) * LH - LH * 0.11; }
