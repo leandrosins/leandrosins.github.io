@@ -1,0 +1,126 @@
+/* Liste Maker : compléments aux styles du Story Maker (../story/story.css). 100 % local. */
+
+.textarea--items { min-height: 220px; line-height: 1.6; }
+
+/* icônes des notes */
+.icon-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.icon-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 9px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.icon-chip canvas { width: 34px; height: 34px; }
+.icon-chip[aria-checked="true"] { border-color: var(--accent); background: var(--surface-2); color: var(--text); }
+
+/* mode Répondre */
+.import-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 20px;
+  border-radius: 18px;
+  border: 1.5px dashed var(--muted);
+  background: var(--surface);
+  text-align: center;
+}
+.import-card svg { width: 40px; height: 40px; color: var(--accent); }
+.import-card b { font-size: 17px; }
+.import-card span { font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+.reply-title { margin: 0 0 14px; font-size: 20px; font-weight: 700; line-height: 1.25; }
+.answers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.answer {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.answer-q { display: flex; gap: 8px; font-size: 16px; line-height: 1.4; }
+.answer-q b { color: var(--accent); flex: none; }
+.answer .input { margin-top: 10px; min-height: 46px; resize: none; line-height: 1.4; overflow: hidden; }
+
+/* case à cocher : toute la ligne est cliquable */
+.answer--check { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.answer--check .box {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 2px solid var(--muted);
+  display: grid;
+  place-items: center;
+  transition: background 0.15s, border-color 0.15s;
+}
+.answer--check .box svg { width: 18px; height: 18px; stroke-width: 3; opacity: 0; color: var(--accent-ink); }
+.answer--check[aria-checked="true"] .box { background: var(--accent); border-color: var(--accent); }
+.answer--check[aria-checked="true"] .box svg { opacity: 1; }
+
+/* notes : 6 icônes, de 0 à 5 */
+.rate { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 10px; }
+.rate button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0 4px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.rate button canvas { width: 36px; height: 36px; }
+.rate button[aria-checked="true"] { background: var(--surface-2); color: var(--text); }
+
+.preview canvas { max-width: 620px; }
+
+.import-error {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 107, 107, 0.12);
+  border: 1px solid rgba(255, 107, 107, 0.4);
+  color: #ffb3b3;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.answer-text { font-size: 16px; line-height: 1.4; }
+
+/* accueil de l'outil : deux gros boutons */
+.landing { display: flex; }
+.landing-inner {
+  margin: auto;
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 10px 0 40px;
+}
+.landing-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 30px 22px 28px;
+  border-radius: 22px;
+  text-align: center;
+  color: var(--accent-ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s;
+}
+.landing-btn:active { transform: scale(0.97); }
+.landing-btn svg { width: 38px; height: 38px; stroke-width: 1.8; }
+.landing-btn b { font-size: 22px; font-weight: 750; letter-spacing: -0.01em; }
+.landing-btn span { font-size: 14px; opacity: 0.75; line-height: 1.35; }
+.landing-btn--create { background: linear-gradient(145deg, #fcebee, #e8b9c3 55%, #c98a9a); }
+.landing-btn--reply { background: linear-gradient(145deg, #eef1f5, #abcbe7 55%, #6f8fb8); }

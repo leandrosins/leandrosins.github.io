@@ -15,6 +15,18 @@
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="assets/css/home.css">
+  <script>
+    // liens courts écrits sur les images (ex. ducleandre.fr/#answer) : on file vers le bon outil
+    (function () {
+      var routes = { '#answer': 'tools/liste/index.html' };
+      function go() {
+        var to = routes[location.hash.toLowerCase()];
+        if (to) location.replace(to);
+      }
+      go();
+      window.addEventListener('hashchange', go);   // accueil déjà ouvert : le # change sans recharger
+    })();
+  </script>
 </head>
 <body>
   <main class="home">
@@ -229,6 +241,19 @@
         <span class="tool-text">
           <span class="tool-name">Story Maker</span>
           <span class="tool-desc">Mettre en scène un texte en lettre illustrée, prête à poster.</span>
+        </span>
+        <span class="tool-chevron" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+        </span>
+      </a>
+
+      <a class="tool-card" href="tools/liste/index.html">
+        <span class="tool-icon tool-icon--liste" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="4.5" height="4.5" rx="1"/><path d="M5 6.4l1 1 1.8-2.2"/><path d="M11.5 6.3H20"/><rect x="4" y="10.8" width="4.5" height="4.5" rx="1"/><path d="M11.5 13H20"/><rect x="4" y="17.5" width="4.5" height="4.5" rx="1"/><path d="M11.5 19.7H17"/></svg>
+        </span>
+        <span class="tool-text">
+          <span class="tool-name">Liste Maker</span>
+          <span class="tool-desc">Créer un questionnaire, une check-list ou des notes en image, et y répondre.</span>
         </span>
         <span class="tool-chevron" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>

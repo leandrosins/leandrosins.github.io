@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Liste Maker">
+  <meta name="format-detection" content="telephone=no">
+  <title>Liste Maker</title>
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <link rel="icon" href="../../assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+  <!-- styles et polices partagés avec le Story Maker -->
+  <link rel="stylesheet" href="../story/story.css">
+  <link rel="stylesheet" href="liste.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar" id="topbar">
+      <div class="topbar-left">
+        <a class="icon-btn" href="../../index.html" id="btn-back" aria-label="Retour à l'accueil">
+          <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>
+        </a>
+      </div>
+      <h1 class="title" id="app-title">Liste Maker</h1>
+      <div class="topbar-right"></div>
+    </header>
+
+    <!-- Accueil de l'outil : deux choix -->
+    <main class="scroller landing" id="landing">
+      <div class="landing-inner">
+        <button type="button" class="landing-btn landing-btn--create" data-mode="create">
+          <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+          <b>Créer une liste</b>
+          <span>Questions, cases à cocher ou notes, à poster en image</span>
+        </button>
+        <button type="button" class="landing-btn landing-btn--reply" data-mode="reply">
+          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="4.5" height="4.5" rx="1"/><path d="M5 6.4l1 1 1.8-2.2"/><path d="M11.5 6.3H20"/><rect x="4" y="10.8" width="4.5" height="4.5" rx="1"/><path d="M5 13.2l1 1 1.8-2.2"/><path d="M11.5 13H20"/><rect x="4" y="17.5" width="4.5" height="4.5" rx="1"/><path d="M11.5 19.7H17"/></svg>
+          <b>Répondre à une liste</b>
+          <span>Importer une liste vierge et y répondre</span>
+        </button>
+      </div>
+    </main>
+
+    <main class="scroller" id="edit" hidden>
+
+      <!-- Créer -->
+      <div id="create">
+        <section class="field">
+          <h2 class="field-label">Type de liste</h2>
+          <div class="layouts" role="radiogroup" aria-label="Type de liste">
+            <button type="button" class="layout-chip" role="radio" data-kind="q" aria-checked="true">
+              <svg viewBox="0 0 48 32"><path d="M5 8h2M12 8h26M12 13h30" /><path d="M5 21h2M12 21h26M12 26h30" stroke-dasharray="1.5 3"/></svg>
+              <span>Questions</span>
+            </button>
+            <button type="button" class="layout-chip" role="radio" data-kind="c" aria-checked="false">
+              <svg viewBox="0 0 48 32"><rect x="4" y="5" width="7" height="7" rx="1.5"/><path d="M16 9h26"/><rect x="4" y="19" width="7" height="7" rx="1.5"/><path d="M5.5 22l2 2 4.5-6"/><path d="M16 23h22"/></svg>
+              <span>Cases à cocher</span>
+            </button>
+            <button type="button" class="layout-chip" role="radio" data-kind="n" aria-checked="false">
+              <svg viewBox="0 0 48 32"><path d="M5 8h30"/><circle cx="7" cy="20" r="3" class="fill"/><circle cx="15" cy="20" r="3" class="fill"/><circle cx="23" cy="20" r="3" class="fill"/><circle cx="31" cy="20" r="3"/><circle cx="39" cy="20" r="3"/></svg>
+              <span>Notes de 0 à 5</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="field" id="icon-field" hidden>
+          <h2 class="field-label">Les notes en</h2>
+          <div class="icon-chips" id="icons" role="radiogroup" aria-label="Icônes des notes"></div>
+        </section>
+
+        <section class="field">
+          <h2 class="field-label">Cadre</h2>
+          <div class="segmented" role="radiogroup" aria-label="Cadre">
+            <button type="button" class="seg" role="radio" data-frame="mosaic" aria-checked="true">Mosaïque</button>
+            <button type="button" class="seg" role="radio" data-frame="pearl" aria-checked="false">Perles</button>
+          </div>
+        </section>
+
+        <section class="field">
+          <h2 class="field-label">Thème</h2>
+          <div class="swatches" id="themes" role="radiogroup" aria-label="Thème"></div>
+        </section>
+
+        <section class="field">
+          <h2 class="field-label">Police</h2>
+          <div class="fonts" id="fonts" role="radiogroup" aria-label="Police"></div>
+        </section>
+
+        <section class="field">
+          <label class="field-label" for="title-input">Titre</label>
+          <input type="text" id="title-input" class="input input--title" placeholder="Le titre de votre liste" maxlength="120" autocomplete="off">
+        </section>
+
+        <section class="field">
+          <div class="field-head">
+            <label class="field-label" for="items">Items</label>
+            <button type="button" class="link-btn" id="btn-paste">Coller</button>
+          </div>
+          <textarea id="items" class="input textarea textarea--items" placeholder="Un item par ligne…&#10;&#10;Ta première fois ?&#10;Ton fantasme secret ?&#10;…"></textarea>
+          <p class="counter" id="counter"></p>
+        </section>
+      </div>
+
+      <!-- Répondre -->
+      <div id="reply" hidden>
+        <section class="field" id="reply-empty">
+          <button type="button" class="import-card" id="btn-import">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>
+            <b>Importer une liste vierge</b>
+            <span>Une image créée avec Liste Maker : enregistrée depuis X, reçue en message, ou une capture d’écran où l’image est entière.</span>
+          </button>
+        </section>
+        <div id="reply-form" hidden>
+          <section class="field">
+            <div class="field-head">
+              <h2 class="field-label" id="reply-kind">Vos réponses</h2>
+              <button type="button" class="link-btn" id="btn-reimport">Autre image</button>
+            </div>
+            <p class="reply-title" id="reply-title"></p>
+            <ol class="answers" id="answers"></ol>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <main class="scroller preview" id="preview" hidden>
+      <canvas id="sheet-canvas" aria-label="Aperçu de la liste"></canvas>
+      <p class="preview-hint" id="preview-hint" hidden></p>
+    </main>
+
+    <div class="status" id="status" role="status" aria-live="polite" hidden>
+      <span id="status-text"></span>
+      <span class="progress"><span class="progress-bar" id="progress-bar"></span></span>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <nav class="toolbar" id="toolbar" aria-label="Actions" hidden>
+      <button type="button" class="tool is-active" id="btn-edit" aria-pressed="true">
+        <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+        <span id="btn-edit-label">Écrire</span>
+      </button>
+      <button type="button" class="tool" id="btn-preview" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>Aperçu</span>
+      </button>
+      <button type="button" class="tool tool--save" id="btn-save">
+        <svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>
+        <span>Exporter</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Feuille d'export -->
+  <div class="sheet-backdrop" id="save-sheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="save-title">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <h2 id="save-title">Votre liste est prête</h2>
+      <div class="sheet-preview" id="save-previews"></div>
+      <p class="sheet-hint" id="save-hint"></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-primary btn-big" id="btn-share">
+          <svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11H5a1 1 0 00-1 1v8a1 1 0 001 1h14a1 1 0 001-1v-8a1 1 0 00-1-1h-1"/></svg>
+          Enregistrer dans Photos
+        </button>
+        <a class="btn btn-ghost btn-big" id="btn-download" download>Télécharger le fichier</a>
+        <button type="button" class="btn btn-ghost" id="btn-close-sheet">Continuer</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="import-input" accept="image/*" hidden>
+  <script src="../story/letter.js"></script>
+  <script src="liste-code.js"></script>
+  <script src="liste-art.js"></script>
+  <script src="liste.js"></script>
+  <script src="../../assets/js/register-sw.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 // Service worker : met tout le site en cache pour un usage 100 % hors ligne.
 // Pensez à incrémenter VERSION à chaque modification des fichiers listés.
-var VERSION = 'v47';
+var VERSION = 'v50';
 var CACHE = 'leandro-tools-' + VERSION;
 var FILES = [
   './',
@@ -73,6 +73,12 @@ var FILES = [
   'tools/gazette/index.html',
   'tools/gazette/gazette.css',
   'tools/gazette/gazette.js',
+  'tools/liste/',
+  'tools/liste/index.html',
+  'tools/liste/liste.css',
+  'tools/liste/liste.js',
+  'tools/liste/liste-art.js',
+  'tools/liste/liste-code.js',
   'assets/fonts/ebgaramond.woff',
   'assets/fonts/ebgaramond-italic.woff',
   'assets/fonts/lora.woff',
