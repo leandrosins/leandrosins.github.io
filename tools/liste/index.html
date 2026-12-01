@@ -65,6 +65,14 @@
               <svg viewBox="0 0 48 32"><path d="M5 8h30"/><circle cx="7" cy="20" r="3" class="fill"/><circle cx="15" cy="20" r="3" class="fill"/><circle cx="23" cy="20" r="3" class="fill"/><circle cx="31" cy="20" r="3"/><circle cx="39" cy="20" r="3"/></svg>
               <span>Notes de 0 à 5</span>
             </button>
+            <button type="button" class="layout-chip" role="radio" data-kind="w" aria-checked="false">
+              <svg viewBox="0 0 48 32"><rect x="6" y="2" width="36" height="5" rx="1.5"/><rect x="6" y="9.5" width="36" height="5" rx="1.5" class="fill"/><rect x="6" y="17" width="36" height="5" rx="1.5"/><rect x="6" y="24.5" width="36" height="5" rx="1.5"/></svg>
+              <span>La semaine</span>
+            </button>
+            <button type="button" class="layout-chip" role="radio" data-kind="m" aria-checked="false">
+              <svg viewBox="0 0 48 32"><rect x="3" y="3" width="42" height="26" rx="2"/><path d="M3 10h42M9 3v26M15 3v26M21 3v26M27 3v26M33 3v26M39 3v26M3 16.5h42M3 23h42"/></svg>
+              <span>Le mois</span>
+            </button>
           </div>
         </section>
 
@@ -96,7 +104,19 @@
           <input type="text" id="title-input" class="input input--title" placeholder="Le titre de votre liste" maxlength="120" autocomplete="off">
         </section>
 
-        <section class="field">
+        <section class="field" id="week-field" hidden>
+          <h2 class="field-label">Les jours <small>(des cases à cocher, un item par ligne)</small></h2>
+          <div class="days" id="week-days"></div>
+        </section>
+
+        <section class="field" id="month-field" hidden>
+          <label class="field-label" for="month-input">Le mois</label>
+          <input type="month" id="month-input" class="input">
+          <h2 class="field-label field-label--sub">Un item par jour <small>(facultatif, 40 signes)</small></h2>
+          <div class="days days--month" id="month-days"></div>
+        </section>
+
+        <section class="field" id="items-field">
           <div class="field-head">
             <label class="field-label" for="items">Items</label>
             <button type="button" class="link-btn" id="btn-paste">Coller</button>

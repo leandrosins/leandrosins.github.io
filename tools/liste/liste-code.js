@@ -18,7 +18,8 @@
   'use strict';
 
   var CELL = 8, BAND = 8, FINDER = 7, BLOCK = BAND;   // BLOCK : le coin (repère + séparation)
-  var W = 1080, COLS = W / CELL;
+  // largeurs possibles : portrait (listes, semaine) et paysage (calendrier du mois)
+  var W = 1080, WIDTHS = [1080, 1920];
   var LEVELS = [38, 106, 172, 236];                    // luminance (Y) visée des 4 teintes
   var GRAY = [0, 1, 3, 2];                             // niveau → 2 bits (Gray)
   var PARITY = 0.25;
@@ -27,8 +28,8 @@
   // ---------- Grille ----------
   function dist(i, n) { return Math.min(i, n - 1 - i); }
   // type de case : 'q' anneau clair, 'f' repère sombre, 'l' repère clair / séparation, 'd' donnée, '' intérieur
-  function kind(i, j, rows) {
-    var dx = dist(i, COLS), dy = dist(j, rows);
+  function kind(i, j, cols, rows) {
+    var dx = dist(i, cols), dy = dist(j, rows);
     if (dx === 0 || dy === 0) return 'q';
     if (dx > BAND && dy > BAND) return '';
     if (dx <= BLOCK && dy <= BLOCK) {
@@ -39,15 +40,16 @@
     return 'd';
   }
   var cellCache = {};
-  function dataCells(rows) {
-    if (cellCache[rows]) return cellCache[rows];
+  function dataCells(cols, rows) {
+    var key = cols + 'x' + rows;
+    if (cellCache[key]) return cellCache[key];
     var out = [];
-    for (var j = 0; j < rows; j++) for (var i = 0; i < COLS; i++) if (kind(i, j, rows) === 'd') out.push(i, j);
-    return (cellCache[rows] = out);
+    for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) if (kind(i, j, cols, rows) === 'd') out.push(i, j);
+    return (cellCache[key] = out);
   }
   // découpage en blocs Reed-Solomon pour une grille donnée
-  function layout(rows) {
-    var cells = dataCells(rows).length / 2, total = Math.floor(cells * 2 / 8);
+  function layout(cols, rows) {
+    var cells = dataCells(cols, rows).length / 2, total = Math.floor(cells * 2 / 8);
     var nb = Math.max(1, Math.ceil(total / 255)), blocks = [], data = 0;
     for (var b = 0; b < nb; b++) {
       var n = Math.floor(total / nb) + (b < total % nb ? 1 : 0), p = 2 * Math.max(2, Math.round(n * PARITY / 2));
@@ -57,9 +59,9 @@
     return { cells: cells, total: total, blocks: blocks, data: data };
   }
   // plus petite hauteur (multiple de CELL, au moins minH) dont la frise contient `bytes` octets
-  function heightFor(bytes, minH) {
-    var rows = Math.max(2 * BAND + 4, Math.ceil(minH / CELL));
-    while (layout(rows).data < bytes + 10) rows++;
+  function heightFor(bytes, minH, w) {
+    var cols = (w || W) / CELL, rows = Math.max(2 * BAND + 4, Math.ceil(minH / CELL));
+    while (layout(cols, rows).data < bytes + 10) rows++;
     return rows * CELL;
   }
 
@@ -175,9 +177,10 @@
   }
 
   // ---------- Encodage ----------
-  // payload (Uint8Array) → niveaux (0..3) de chaque case de donnée, dans l'ordre de dataCells(rows)
-  function encode(payload, flags, rows) {
-    var lay = layout(rows), msg = new Uint8Array(lay.data);
+  // payload (Uint8Array) → niveaux (0..3) de chaque case de donnée, dans l'ordre de dataCells(cols, rows)
+  function encode(payload, flags, rows, cols) {
+    cols = cols || W / CELL;
+    var lay = layout(cols, rows), msg = new Uint8Array(lay.data);
     var head = [MAGIC[0], MAGIC[1], VERSION, flags, payload.length >> 8, payload.length & 255];
     if (head.length + payload.length + 4 > lay.data) throw new Error('trop long');
     msg.set(head, 0);
@@ -202,8 +205,9 @@
   }
 
   // dessine l'anneau, la frise et les repères. style : 'mosaic' | 'pearl'
-  function draw(c, rows, levels, hex, paper, style) {
-    var pal = palette(hex), cells = dataCells(rows), H = rows * CELL;
+  function draw(c, rows, levels, hex, paper, style, cols) {
+    cols = cols || W / CELL;
+    var pal = palette(hex), cells = dataCells(cols, rows), H = rows * CELL, W = cols * CELL;
     // fond de la frise : la teinte la plus claire (anneau, séparations, joints)
     c.fillStyle = pal[3];
     c.fillRect(0, 0, W, H);
@@ -219,7 +223,7 @@
     }
     // repères : pleins (sans joints), pour être bien nets
     c.fillStyle = pal[0];
-    [[1, 1], [COLS - 1 - FINDER, 1], [1, rows - 1 - FINDER], [COLS - 1 - FINDER, rows - 1 - FINDER]].forEach(function (p) {
+    [[1, 1], [cols - 1 - FINDER, 1], [1, rows - 1 - FINDER], [cols - 1 - FINDER, rows - 1 - FINDER]].forEach(function (p) {
       var x = p[0] * CELL, y = p[1] * CELL, s = FINDER * CELL;
       c.fillRect(x, y, s, s);
       c.fillStyle = pal[3]; c.fillRect(x + CELL, y + CELL, s - 2 * CELL, s - 2 * CELL);
@@ -310,10 +314,15 @@
     return groups.filter(function (g) { return g.n >= 2; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 40);
   }
 
-  // 4 repères formant un rectangle aux bonnes proportions (largeur = COLS - 9 cases)
+  // 4 repères formant un rectangle aux bonnes proportions (largeur = cols - 9 cases, cols selon WIDTHS)
   function corners(fs) {
-    // distance entre centres de repères, en cases : centres en 1 + 3,5 et COLS - 1 - 3,5
-    var span = COLS - 2 - FINDER, out = [];
+    var out = [];
+    WIDTHS.forEach(function (w) { cornersFor(fs, w / CELL, out); });
+    return out.sort(function (p, q) { return q.score - p.score; }).slice(0, 6);
+  }
+  function cornersFor(fs, cols, out) {
+    // distance entre centres de repères, en cases : centres en 1 + 3,5 et cols - 1 - 3,5
+    var span = cols - 2 - FINDER;
     for (var a = 0; a < fs.length; a++) for (var b = 0; b < fs.length; b++) {
       var A = fs[a], B = fs[b];
       if (B.x <= A.x || Math.abs(A.y - B.y) > 2 * A.u) continue;
@@ -325,15 +334,14 @@
         for (var e = 0; e < fs.length; e++) {
           var E = fs[e];
           if (Math.abs(E.x - B.x) > 2 * cell || Math.abs(E.y - C.y) > 2 * cell) continue;
-          out.push({ tl: A, tr: B, bl: C, br: E, cell: cell, score: A.n + B.n + C.n + E.n });
+          out.push({ tl: A, tr: B, bl: C, br: E, cell: cell, cols: cols, score: A.n + B.n + C.n + E.n });
         }
       }
     }
-    return out.sort(function (p, q) { return q.score - p.score; }).slice(0, 6);
   }
 
   function decodeAt(Y, w, h, Q) {
-    var span = COLS - 2 - FINDER, c0 = 1 + FINDER / 2;   // centre des repères, en cases
+    var span = Q.cols - 2 - FINDER, c0 = 1 + FINDER / 2;   // centre des repères, en cases
     var cellY = ((Q.bl.y - Q.tl.y) + (Q.br.y - Q.tr.y)) / 2;
     var est = cellY / Q.cell;
     var base = Math.round(est);
@@ -348,7 +356,7 @@
   }
 
   function sampleAndDecode(Y, w, h, Q, rows, span, c0) {
-    var vspan = rows - 2 - FINDER, cells = dataCells(rows), n = cells.length / 2;
+    var cols = Q.cols, vspan = rows - 2 - FINDER, cells = dataCells(cols, rows), n = cells.length / 2;
     function pos(i, j) { // centre de la case (i, j) → pixel (bilinéaire entre les 4 repères)
       var u = (i + 0.5 - c0) / span, v = (j + 0.5 - c0) / vspan;
       return [
@@ -369,8 +377,8 @@
     var vals = new Float32Array(n);
     for (var c = 0; c < n; c++) vals[c] = sample(cells[2 * c], cells[2 * c + 1]);
     // étalonnage : sombre (centre des repères) et clair (anneau intérieur des repères)
-    var dk = (sample(4, 4) + sample(COLS - 5, 4) + sample(4, rows - 5) + sample(COLS - 5, rows - 5)) / 4;
-    var lt = (sample(2, 4) + sample(COLS - 3, 4) + sample(2, rows - 5) + sample(COLS - 3, rows - 5)) / 4;
+    var dk = (sample(4, 4) + sample(cols - 5, 4) + sample(4, rows - 5) + sample(cols - 5, rows - 5)) / 4;
+    var lt = (sample(2, 4) + sample(cols - 3, 4) + sample(2, rows - 5) + sample(cols - 3, rows - 5)) / 4;
     if (lt - dk < 60) return null;
     var ctr = [0, 1, 2, 3].map(function (k) { return dk + (lt - dk) * k / 3; });
     var lv = new Uint8Array(n);
@@ -383,7 +391,7 @@
       }
       for (q = 0; q < 4; q++) if (cnt[q]) ctr[q] = sum[q] / cnt[q];
     }
-    var lay = layout(rows), stream = new Uint8Array(lay.total);
+    var lay = layout(cols, rows), stream = new Uint8Array(lay.total);
     for (c = 0; c < lay.total * 4; c++) stream[c >> 2] |= GRAY[lv[c]] << (6 - 2 * (c & 3));
     // désentrelacement + correction
     var words = lay.blocks.map(function (b) { return new Uint8Array(b.n); }), s = 0;
@@ -406,7 +414,7 @@
 
   root.ListeCode = {
     CELL: CELL, BAND: BAND, W: W, MARGIN: (BAND + 1) * CELL,
-    heightFor: heightFor, encode: encode, draw: draw, read: read, palette: palette,
+    heightFor: heightFor, layout: layout, encode: encode, draw: draw, read: read, palette: palette,
     _rs: { encode: rsEncode, decode: rsDecode }
   };
 })(this);

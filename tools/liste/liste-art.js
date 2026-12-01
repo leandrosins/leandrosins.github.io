@@ -1,11 +1,15 @@
-/* Liste Maker : dessin de la liste (1080 px de large), dans sa frise codée. 100 % local.
+/* Liste Maker : dessin de la liste dans sa frise codée. 100 % local.
+ * 1080 px de large (listes, semaine) ou 1920 px (calendrier du mois, en paysage).
  * Réutilise les thèmes, les polices et la mise en ligne du Story Maker (../story/letter.js).
  *
  * data : {
- *   kind: 'q' (questions, réponse libre) | 'c' (cases à cocher) | 'n' (notes de 0 à 5),
+ *   kind: 'q' (questions, réponse libre) | 'c' (cases à cocher) | 'n' (notes de 0 à 5)
+ *       | 'w' (la semaine : des cases à cocher par jour) | 'm' (le mois : une case par jour),
  *   icon: 'flame' | 'heart' | 'red' | 'green' (notes), frame: 'mosaic' | 'pearl',
- *   theme, font, title, items: [texte],
- *   answers: null (liste vierge) | [texte | booléen | note (-1 : pas de note)]
+ *   theme, font, title,
+ *   items: [texte] (q, c, n) ; days: [[texte] × 7] (w) ou [texte × jours du mois] (m) ; month: 'AAAA-MM' (m)
+ *   answers: null (liste vierge) | [texte | booléen | note (-1 : pas de note)] (q, c, n)
+ *            | [[booléen] × 7] (w) | [booléen × jours] (m)
  * }
  */
 (function (root) {
@@ -18,7 +22,26 @@
   var MAX_H = 4000, MIN_SCALE = 0.6;
   var MAX_ITEMS = 30, MAX_LEN = 220, MAX_TITLE = 120;
 
-  var KINDS = { q: 'Questions', c: 'Cases à cocher', n: 'Notes de 0 à 5' };
+  var KINDS = { q: 'Questions', c: 'Cases à cocher', n: 'Notes de 0 à 5', w: 'La semaine', m: 'Le mois' };
+  var DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+  var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  var MAX_DAY_ITEMS = 8, MAX_DAY_LEN = 90, MAX_MONTH_LEN = 40, WIDE = 1920;
+  function parseMonth(s) {
+    var m = /^(\d{4})-(\d{2})$/.exec(s || ''), now = new Date();
+    var y = m ? +m[1] : now.getFullYear(), mo = m ? +m[2] : now.getMonth() + 1;
+    if (mo < 1 || mo > 12 || y < 1900 || y > 2200) { y = now.getFullYear(); mo = now.getMonth() + 1; }
+    return {
+      y: y, m: mo, days: new Date(y, mo, 0).getDate(), first: (new Date(y, mo - 1, 1).getDay() + 6) % 7,
+      key: y + '-' + (mo < 10 ? '0' : '') + mo,
+      label: MONTHS[mo - 1].charAt(0).toUpperCase() + MONTHS[mo - 1].slice(1) + ' ' + y
+    };
+  }
+  // la liste a-t-elle au moins un item ?
+  function hasItems(d) {
+    if (d.kind === 'w') return d.days.some(function (l) { return l.length; });
+    if (d.kind === 'm') return d.days.some(Boolean);
+    return d.items.length > 0;
+  }
   var ICONS = {
     flame: { label: 'Flammes', color: '#ff7a1a', light: '#ffc46b', deep: '#c2410c' },
     heart: { label: 'Cœurs', color: '#e8436b', light: '#f7a3b8', deep: '#a3123b' },
@@ -45,7 +68,13 @@
   function pack(d) {
     var lines = KEYS.map(function (k) { return d[k] || ''; });
     lines.push(clean(d.title, MAX_TITLE));
-    d.items.forEach(function (t) { lines.push(clean(t, MAX_LEN)); });
+    if (d.kind === 'w') {        // une ligne par jour, items séparés par U+001F
+      for (var k = 0; k < 7; k++) lines.push((d.days[k] || []).map(function (t) { return clean(t, MAX_DAY_LEN); }).filter(Boolean).join('\u001f'));
+    } else if (d.kind === 'm') { // le mois, puis une ligne par jour (vide : pas d'item)
+      var pm = parseMonth(d.month);
+      lines.push(pm.key);
+      for (var j = 0; j < pm.days; j++) lines.push(clean(d.days[j], MAX_MONTH_LEN));
+    } else d.items.forEach(function (t) { lines.push(clean(t, MAX_LEN)); });
     var raw = new TextEncoder().encode(lines.join('\n'));
     if (typeof CompressionStream === 'undefined') return Promise.resolve({ bytes: raw, flags: 0 });
     return streamBytes(raw, new CompressionStream('deflate-raw')).then(function (z) {
@@ -64,6 +93,17 @@
       if (!FRAMES[d.frame]) d.frame = 'mosaic';
       d.title = lines[5] || '';
       d.items = lines.slice(6);
+      if (d.kind === 'w') {
+        d.days = [];
+        for (var k = 0; k < 7; k++) d.days.push((d.items[k] || '').split('\u001f').filter(Boolean));
+        d.items = [];
+      } else if (d.kind === 'm') {
+        var pm = parseMonth(d.items[0]);
+        d.month = pm.key;
+        d.days = [];
+        for (var j = 0; j < pm.days; j++) d.days.push(d.items[j + 1] || '');
+        d.items = [];
+      }
       return d;
     });
   }
@@ -168,18 +208,119 @@
     return { ops: ops, h: y - (kind === 'c' ? 16 : 30) };
     }
 
-    var s = 1, lay = layout(1);
-    while (TOP + lay.h * s + BOTTOM + M > MAX_H && s > MIN_SCALE) { s = Math.max(MIN_SCALE, s - 0.04); lay = layout(s); }
-    var contentH = TOP + lay.h * s + BOTTOM + M;
-    var H = C.heightFor(code.bytes.length, Math.max(W, Math.ceil(contentH)));
-    var rows = H / C.CELL, levels = C.encode(code.bytes, code.flags, rows);
+    // titre centré (+ sous-titre) + filet ; renvoie le y sous le filet
+    var subSize = 34 * F.size;
+    function addTitle(ops, y, CW, text, sub) {
+      if (!text) return y + 10;
+      m.font = U.font(F, titleSize, F.title);
+      U.wrap(m, U.words(text), function () { return CW; }).forEach(function (line) {
+        var ly = y + titleSize * 0.92, lx = (CW - line.width) / 2;
+        ops.push(function (c) { c.font = U.font(F, titleSize, F.title); c.fillStyle = T.ink; U.drawLine(c, line, lx, ly, false); });
+        y += titleLH;
+      });
+      if (sub) {
+        var sy = y + subSize * 0.9;
+        ops.push(function (c) {
+          c.font = U.font(F, subSize, F.weight, true); c.fillStyle = U.mix(T.orn, T.ink, 0.3); c.textAlign = 'center';
+          c.fillText(sub, CW / 2, sy);
+        });
+        y += Math.round(subSize * 1.4);
+      }
+      var ry = y + 26;
+      ops.push(function (c) { rule(c, T, CW / 2, ry); });
+      return ry + 50;
+    }
 
-    canvas.width = W;
+    // ---- la semaine : 7 cadres, un par jour, avec leurs cases à cocher
+    function layoutWeek(s) {
+      var CW = PCW / s, ops = [];
+      var y = addTitle(ops, 0, CW, U.typo(clean(d.title, MAX_TITLE)));
+      var dayS = 30 * F.size, dayH = Math.round(dayS * 1.75), pad = 24;
+      var bs = 32 * F.size, bLH = Math.round(bs * 1.38), bx = Math.round(bs * 0.88), tx = pad + bx + 18, tw = CW - tx - pad;
+      [0, 1, 2, 3, 4, 5, 6].forEach(function (k) {
+        var list = ((d.days || [])[k] || []).map(function (t) { return U.typo(clean(t, MAX_DAY_LEN)); }).filter(Boolean);
+        var a = (ans && ans[k]) || [], y0 = y, box = { h: 0 };
+        ops.push(function (c) { dayBox(c, T, F, CW, y0, box.h, dayH, DAYS[k], dayS, pad); });
+        var yy = y0 + dayH + 12;
+        m.font = U.font(F, bs);
+        list.forEach(function (t, i) {
+          var lines = U.wrap(m, U.words(t), function () { return tw; }), top = yy, checked = !!a[i];
+          ops.push(function (c) { checkbox(c, T, pad, top + bs - bx * 0.86, bx, checked); });
+          lines.forEach(function (ln, j) {
+            var ly = top + j * bLH + bs;
+            ops.push(function (c) { c.font = U.font(F, bs); c.fillStyle = T.ink; U.drawLine(c, ln, tx, ly, false); });
+          });
+          yy += lines.length * bLH + 10;
+        });
+        if (!list.length) yy += Math.round(bLH * 0.7);
+        box.h = yy - y0 + 10;
+        y = y0 + box.h + 20;
+      });
+      return { ops: ops, h: y - 20 };
+    }
+
+    // ---- le mois : un calendrier, du lundi au dimanche, une case à cocher par jour
+    function layoutMonth() {
+      var CW = WIDE - 2 * PX, ops = [], pm = parseMonth(d.month), title = U.typo(clean(d.title, MAX_TITLE));
+      var y = title ? addTitle(ops, 0, CW, title, pm.label) : addTitle(ops, 0, CW, pm.label);
+      var colW = CW / 7, headS = 26 * F.size, headH = Math.round(headS * 2);
+      DAYS.forEach(function (name, k) {
+        var hx = k * colW + colW / 2, hy = y + headS;
+        ops.push(function (c) {
+          c.font = U.font(F, headS, F.title); c.fillStyle = k > 4 ? U.mix(T.orn, T.ink, 0.1) : T.orn; c.textAlign = 'center';
+          c.fillText(name, hx, hy);
+        });
+      });
+      y += headH;
+      var numS = 28 * F.size, ts = 23 * F.size, tLH = Math.round(ts * 1.28), bx = Math.round(ts * 0.95), pad = 14;
+      var tw = colW - 2 * pad - bx - 10, cells = [], need = 1;
+      m.font = U.font(F, ts);
+      for (var i = 0; i < pm.days; i++) {
+        var t = U.typo(clean((d.days || [])[i], MAX_MONTH_LEN));
+        var lines = t ? U.wrap(m, U.words(t), function () { return tw; }) : [];
+        cells.push(lines);
+        need = Math.max(need, lines.length);
+      }
+      var cellH = Math.max(132, Math.round(pad + numS * 1.25 + 10 + need * tLH + pad));
+      var nRows = Math.ceil((pm.first + pm.days) / 7);
+      for (var q = 0; q < nRows * 7; q++) {
+        (function (q) {
+          var col = q % 7, row = Math.floor(q / 7), day = q - pm.first, x = col * colW, cy = y + row * cellH;
+          var inMonth = day >= 0 && day < pm.days, lines = inMonth ? cells[day] : [], checked = !!(ans && ans[day]);
+          ops.push(function (c) {
+            c.fillStyle = inMonth ? (col > 4 ? U.alpha(T.orn, 0.16) : U.alpha('#ffffff', 0.4)) : U.alpha(T.orn, 0.07);
+            c.fillRect(x, cy, colW, cellH);
+            c.strokeStyle = U.alpha(T.orn, inMonth ? 0.4 : 0.15);
+            c.lineWidth = 1.5;
+            c.strokeRect(x, cy, colW, cellH);
+            if (!inMonth) return;
+            c.font = U.font(F, numS, F.title); c.fillStyle = U.mix(T.orn, T.ink, 0.2);
+            c.fillText(String(day + 1), x + pad, cy + pad + numS * 0.85);
+            if (!lines.length) return;
+            var top = cy + pad + numS * 1.25 + 10;
+            checkbox(c, T, x + pad, top + ts - bx * 0.86, bx, checked);
+            c.font = U.font(F, ts); c.fillStyle = T.ink;
+            lines.forEach(function (ln, j) { U.drawLine(c, ln, x + pad + bx + 10, top + j * tLH + ts, false); });
+          });
+        })(q);
+      }
+      return { ops: ops, h: y + nRows * cellH };
+    }
+
+    var Wd = kind === 'm' ? WIDE : W, cols = Wd / C.CELL;
+    var build = kind === 'w' ? layoutWeek : kind === 'm' ? layoutMonth : layout;
+    var s = 1, lay = build(1);
+    while (kind !== 'm' && TOP + lay.h * s + BOTTOM + M > MAX_H && s > MIN_SCALE) { s = Math.max(MIN_SCALE, s - 0.04); lay = build(s); }
+    var contentH = TOP + lay.h * s + BOTTOM + M;
+    var H = C.heightFor(code.bytes.length, Math.max(1080, Math.ceil(contentH)), Wd);
+    var rows = H / C.CELL, levels = C.encode(code.bytes, code.flags, rows, cols);
+
+    canvas.width = Wd;
     canvas.height = H;
     var c = canvas.getContext('2d');
     c.textBaseline = 'alphabetic';
-    C.draw(c, rows, levels, mosaic(d.theme, T), T.paper, d.frame);
-    page(c, T, H);
+    C.draw(c, rows, levels, mosaic(d.theme, T), T.paper, d.frame, cols);
+    page(c, T, H, Wd);
     // liste plus courte que l'image (format carré minimum) : le contenu est centré en hauteur
     var dy = Math.max(0, Math.round((H - contentH) / 2));
     lay.ops.forEach(function (op) { c.save(); c.translate(PX, TOP + dy); c.scale(s, s); op(c); c.restore(); });
@@ -187,13 +328,13 @@
       c.font = U.font(F, 24 * F.size, F.weight, true);
       c.fillStyle = U.alpha(T.orn, 0.8);
       c.textAlign = 'center';
-      c.fillText(SITE, W / 2, H - M - 34);
+      c.fillText(SITE, Wd / 2, H - M - 34);
     }
-    return { width: W, height: H };
+    return { width: Wd, height: H };
   }
 
   // la page : plus claire au centre, coins enluminés
-  function page(c, T, H) {
+  function page(c, T, H, W) {
     var x = M + 1, w = W - 2 * x, h = H - 2 * x;
     var r = c.createRadialGradient(W / 2, H * 0.4, 40, W / 2, H / 2, Math.max(W, H) * 0.7);
     r.addColorStop(0, U.mix(T.paper, '#ffffff', T.glow != null ? T.glow : 0.45));
@@ -212,6 +353,25 @@
     [[i, i, 1, 1], [W - i, i, -1, 1], [i, H - i, 1, -1], [W - i, H - i, -1, -1]].forEach(function (q) {
       c.save(); c.translate(q[0] + 5 * q[2], q[1] + 5 * q[3]); c.scale(q[2], q[3]); U.corner(c, 70); c.restore();
     });
+  }
+
+  // un jour de la semaine : cadre arrondi, bandeau avec le nom du jour
+  function dayBox(c, T, F, w, y, h, headH, name, size, pad) {
+    c.save();
+    roundRect(c, 0, y, w, h, 18);
+    c.fillStyle = U.alpha('#ffffff', 0.45);
+    c.fill();
+    c.clip();
+    c.fillStyle = U.alpha(T.frame, 0.4);
+    c.fillRect(0, y, w, headH);
+    c.restore();
+    c.strokeStyle = U.alpha(T.orn, 0.5);
+    c.lineWidth = 2;
+    roundRect(c, 0, y, w, h, 18);
+    c.stroke();
+    c.font = U.font(F, size, F.title);
+    c.fillStyle = U.mix(T.orn, T.ink, 0.25);
+    c.fillText(name, pad, y + headH * 0.5 + size * 0.34);
   }
 
   function rule(c, T, cx, y) {
@@ -310,7 +470,8 @@
   }
 
   root.ListeArt = {
-    render: render, pack: pack, unpack: unpack, icon: icon, mosaic: mosaic,
+    render: render, pack: pack, unpack: unpack, icon: icon, mosaic: mosaic, parseMonth: parseMonth, hasItems: hasItems,
+    DAYS: DAYS, MONTHS: MONTHS, MAX_DAY_ITEMS: MAX_DAY_ITEMS, MAX_DAY_LEN: MAX_DAY_LEN, MAX_MONTH_LEN: MAX_MONTH_LEN,
     KINDS: KINDS, ICONS: ICONS, FRAMES: FRAMES, MAX_ITEMS: MAX_ITEMS, MAX_LEN: MAX_LEN, MAX_TITLE: MAX_TITLE
   };
 })(this);

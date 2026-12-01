@@ -124,3 +124,22 @@
 .landing-btn span { font-size: 14px; opacity: 0.75; line-height: 1.35; }
 .landing-btn--create { background: linear-gradient(145deg, #fcebee, #e8b9c3 55%, #c98a9a); }
 .landing-btn--reply { background: linear-gradient(145deg, #eef1f5, #abcbe7 55%, #6f8fb8); }
+
+/* la semaine / le mois */
+.field-label small { font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 0.8; }
+.field-label--sub { margin-top: 18px; }
+.days { display: flex; flex-direction: column; gap: 10px; }
+.day {
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.day-name { display: block; margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--accent); }
+.day .input { padding: 9px 11px; font-size: 16px; resize: none; line-height: 1.45; overflow: hidden; min-height: 44px; }
+.days--month { gap: 6px; }
+.day--month { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; }
+.day--month .day-name { flex: none; width: 58px; margin: 0; font-size: 13px; }
+.day--month.is-weekend .day-name { color: var(--accent-2); }
+.day--month .input { flex: 1; min-width: 0; min-height: 40px; }
+.reply-day { margin: 8px 0 -4px; font-size: 14px; font-weight: 700; color: var(--accent); list-style: none; }
