@@ -19,17 +19,17 @@
 
   // paper : la page ; frame : la bordure (plus sombre) ; orn : enluminures ; ink : le texte
   var THEMES = {
-    rose: { label: 'Rose', paper: '#fcebee', frame: '#e8b9c3', orn: '#b26a7b', ink: '#3b272c' },
-    peche: { label: 'Pêche', paper: '#fdf0e4', frame: '#f0c6a6', orn: '#b8734a', ink: '#3d2a1f' },
-    menthe: { label: 'Menthe', paper: '#ebf6ef', frame: '#aad6be', orn: '#4f8e6d', ink: '#22332a' },
-    ciel: { label: 'Ciel', paper: '#eaf3fb', frame: '#abcbe7', orn: '#4e7ca5', ink: '#222f3d' },
-    lavande: { label: 'Lavande', paper: '#f0ecfb', frame: '#c5b7ec', orn: '#7462b0', ink: '#2d283e' },
-    lilas: { label: 'Lilas', paper: '#f9ebf6', frame: '#ddb5d7', orn: '#9b5a92', ink: '#382535' },
+    rose: { label: 'Rose', paper: '#fefcfc', frame: '#e8b9c3', orn: '#b26a7b', ink: '#3b272c' },
+    peche: { label: 'Pêche', paper: '#fefcfb', frame: '#f0c6a6', orn: '#b8734a', ink: '#3d2a1f' },
+    menthe: { label: 'Menthe', paper: '#fcfefc', frame: '#aad6be', orn: '#4f8e6d', ink: '#22332a' },
+    ciel: { label: 'Ciel', paper: '#fcfdfe', frame: '#abcbe7', orn: '#4e7ca5', ink: '#222f3d' },
+    lavande: { label: 'Lavande', paper: '#fcfcfe', frame: '#c5b7ec', orn: '#7462b0', ink: '#2d283e' },
+    lilas: { label: 'Lilas', paper: '#fefcfe', frame: '#ddb5d7', orn: '#9b5a92', ink: '#382535' },
     // thèmes plus sombres : glow = éclat du centre de la page, spine = ombre de la reliure,
     // cover = couverture du journal intime (sinon dérivée de frame et orn)
-    marine: { label: 'Marine', paper: '#eef1f5', frame: '#2a3c5a', orn: '#2a3c5a', ink: '#1a2333', glow: 0.5, spine: 0.22, cover: ['#2f4466', '#1a2740'] },
-    cuir: { label: 'Cuir', paper: '#f5ecdc', frame: '#8a5631', orn: '#7a4a2a', ink: '#2e2118', spine: 0.25, cover: ['#94603a', '#5c3519'] },
-    noir: { label: 'Noir', paper: '#ebe9e4', frame: '#1c1c1f', orn: '#8a6d32', ink: '#1c1c1e', spine: 0.22, cover: ['#232326', '#08080a'] }
+    marine: { label: 'Marine', paper: '#fcfdfe', frame: '#2a3c5a', orn: '#2a3c5a', ink: '#1a2333', glow: 0.5, spine: 0.22, cover: ['#2f4466', '#1a2740'] },
+    cuir: { label: 'Cuir', paper: '#fefcfa', frame: '#8a5631', orn: '#7a4a2a', ink: '#2e2118', spine: 0.25, cover: ['#94603a', '#5c3519'] },
+    noir: { label: 'Noir', paper: '#fcfcfb', frame: '#1c1c1f', orn: '#8a6d32', ink: '#1c1c1e', spine: 0.22, cover: ['#232326', '#08080a'] }
   };
 
   // ---------- Polices ----------
@@ -285,7 +285,7 @@
     var r = c.createRadialGradient(W / 2, H * 0.4, 50, W / 2, H / 2, Math.max(W, H) * 0.75);
     r.addColorStop(0, mix(T.paper, '#ffffff', T.glow != null ? T.glow : 0.45));
     r.addColorStop(0.6, T.paper);
-    r.addColorStop(1, mix(T.paper, T.frame, 0.35));
+    r.addColorStop(1, mix(T.paper, T.frame, 0.18));
     c.fillStyle = r;
     c.fillRect(B, B, W - 2 * B, H - 2 * B);
 

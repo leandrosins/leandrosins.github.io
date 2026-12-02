@@ -339,7 +339,7 @@
     var r = c.createRadialGradient(W / 2, H * 0.4, 40, W / 2, H / 2, Math.max(W, H) * 0.7);
     r.addColorStop(0, U.mix(T.paper, '#ffffff', T.glow != null ? T.glow : 0.45));
     r.addColorStop(0.65, T.paper);
-    r.addColorStop(1, U.mix(T.paper, T.frame, 0.3));
+    r.addColorStop(1, U.mix(T.paper, T.frame, 0.16));
     c.fillStyle = r;
     c.fillRect(x, x, w, h);
     var i = M + 16;
