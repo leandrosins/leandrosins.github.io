@@ -201,7 +201,7 @@
     var d = null;
     try { d = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { d = null; }
     if (!d) return;
-    if (d.style === 'journal') state.style = 'journal';
+    if (d.style === 'journal' || d.style === 'brut') state.style = d.style;
     if (D.LAYOUTS[d.layout]) state.layout = d.layout;
     if (L.THEMES[d.theme]) state.theme = d.theme;
     if (L.FONTS[d.font]) state.font = d.font;
@@ -226,7 +226,7 @@
   function data(preview) {
     return {
       theme: state.theme, font: state.font, title: titleInput.value, name: nameInput.value, text: textInput.value,
-      photo: state.photo, layout: state.layout, caption: captionInput.value,
+      photo: state.photo, layout: state.layout, caption: captionInput.value, raw: state.style === 'brut',
       media: state.media, crop: state.crop, preview: !!preview
     };
   }

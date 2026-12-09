@@ -164,11 +164,13 @@
   }
 
   // ---------- Mise en page + dessin ----------
-  // data : { title, text, name, photo (canvas carré ou null), theme, font }
+  // data : { title, text, name, photo (canvas carré ou null), theme, font, raw }
+  // raw (cadre « Brut ») : bordure moitié moins large, page blanche, aucune fioriture ;
+  // le texte suit exactement les retours à la ligne de l'utilisateur, comme dans un bloc-notes.
   function render(canvas, data) {
-    var T = THEMES[data.theme] || THEMES.rose, F = FONTS[data.font] || FONTS.garamond;
-    var B = 54, P = 66, X0 = B + P, CW = W - 2 * X0;
-    var body = 33 * F.size, LH = Math.round(body * 1.5);
+    var T = THEMES[data.theme] || THEMES.rose, F = FONTS[data.font] || FONTS.garamond, raw = !!data.raw;
+    var B = raw ? 27 : 54, P = raw ? 44 : 66, X0 = B + P, CW = W - 2 * X0;
+    var body = 33 * F.size, LH = Math.round(body * (raw ? 1.42 : 1.5));
     var titleSize = 56 * F.size, titleLH = titleSize * 1.18;
     var hasStamp = !!(data.photo || (data.name || '').trim()), R = 82;
     var name = (data.name || '').trim(), title = typo((data.title || '').trim()), text = typo(data.text || '');
@@ -186,7 +188,7 @@
       ops.push(function (c) { stamp(c, T, F, data.photo, name, scx, scy, R, nameSize); });
       headerH = 2 * R + 16 + (name ? 26 + nameSize * 1.1 : 0);
     }
-    var titleW = hasStamp ? CW - 2 * R - 70 : CW, centered = !hasStamp;
+    var titleW = hasStamp ? CW - 2 * R - 70 : CW, centered = !hasStamp && !raw;
     if (title) {
       m.font = font(F, titleSize, F.title);
       var tl = wrap(m, words(title.replace(/\n+/g, ' ')), function () { return titleW; });
@@ -197,10 +199,10 @@
       });
       var ry = ty + titleSize * 0.95 + (tl.length - 1) * titleLH + 34;
       var rcx = centered ? W / 2 : X0 + 86;
-      ops.push(function (c) { c.strokeStyle = T.orn; c.fillStyle = T.orn; c.lineWidth = 1.6; rule(c, rcx, ry, 68); });
-      headerH = Math.max(headerH, ry + 10 - y);
+      if (!raw) ops.push(function (c) { c.strokeStyle = T.orn; c.fillStyle = T.orn; c.lineWidth = 1.6; rule(c, rcx, ry, 68); });
+      headerH = Math.max(headerH, raw ? ry - 34 + titleSize * 0.3 - y : ry + 10 - y);
     }
-    y += headerH + (headerH ? 46 : 0);
+    y += headerH + (headerH ? (raw ? 34 : 46) : 0);
 
     // --- corps du texte, avec une lettrine enluminée
     m.font = font(F, body);
@@ -212,8 +214,21 @@
       ops.push(function (c) { c.font = font(F, body, F.weight, true); c.fillStyle = alpha(T.ink, 0.35); c.fillText('Votre texte apparaîtra ici…', X0, py); });
       y += LH;
     }
+    if (raw && trimmed) {
+      // Brut : une ligne vide reste une ligne vide, rien n'est justifié ni enluminé
+      text.replace(/^\n+|\s+$/g, '').split('\n').forEach(function (row) {
+        var list = words(row.trim());
+        if (!list.length) { y += LH; return; }
+        m.font = font(F, body);
+        wrap(m, list, function () { return CW; }).forEach(function (ln) {
+          var ly = y + body;
+          ops.push(function (c) { c.font = font(F, body); c.fillStyle = T.ink; drawLine(c, ln, X0, ly, false); });
+          y += LH;
+        });
+      });
+    }
     var blank = 0;
-    for (var p = 0; p < paras.length && trimmed; p++) {
+    for (var p = 0; p < paras.length && trimmed && !raw; p++) {
       var line = paras[p].trim();
       if (!line) { blank++; continue; }
       if (!first) y += blank ? Math.round(LH * 0.9) : gapP;
@@ -243,10 +258,10 @@
     }
     y = Math.max(y, capBottom);
 
-    // --- fleuron final
+    // --- fleuron final (pas en Brut)
     var endY = y + 54;
-    ops.push(function (c) { c.strokeStyle = T.orn; c.fillStyle = T.orn; c.lineWidth = 1.6; rule(c, W / 2, endY, 90); });
-    var H = Math.ceil(endY + 40 + P + B);
+    if (!raw) ops.push(function (c) { c.strokeStyle = T.orn; c.fillStyle = T.orn; c.lineWidth = 1.6; rule(c, W / 2, endY, 90); });
+    var H = Math.ceil(raw ? y + body * 0.4 + P + B : endY + 40 + P + B);
 
     // --- dessin
     var k = H > MAX_H ? MAX_H / H : 1;
@@ -255,7 +270,7 @@
     var c = canvas.getContext('2d');
     c.setTransform(k, 0, 0, k, 0, 0);
     c.textBaseline = 'alphabetic';
-    frame(c, T, H, B);
+    if (raw) plain(c, T, H, B); else frame(c, T, H, B);
     ops.forEach(function (op) { c.save(); op(c); c.restore(); });
     return { width: canvas.width, height: canvas.height };
   }
@@ -303,6 +318,17 @@
     [[i2, i2, 1, 1], [W - i2, i2, -1, 1], [i2, H - i2, 1, -1], [W - i2, H - i2, -1, -1]].forEach(function (q) {
       c.save(); c.translate(q[0] + 6 * q[2], q[1] + 6 * q[3]); c.scale(q[2], q[3]); corner(c, 96); c.restore();
     });
+  }
+
+  // Brut : la bordure du thème, puis une page blanche, sans rien d'autre
+  function plain(c, T, H, B) {
+    var g = c.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, mix(T.frame, '#ffffff', 0.18));
+    g.addColorStop(1, mix(T.frame, T.orn, 0.12));
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = '#ffffff';
+    c.fillRect(B, B, W - 2 * B, H - 2 * B);
   }
 
   function lettrine(c, T, F, ch, x, y, s) {

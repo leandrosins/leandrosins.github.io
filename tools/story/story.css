@@ -367,7 +367,7 @@ html, body { -webkit-user-select: auto; user-select: auto; }
 .toast { top: calc(var(--safe-top) + 70px); bottom: auto; }
 
 /* ---------- Journal intime ---------- */
-.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
 .seg { min-height: 40px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--muted); }
 .seg[aria-checked="true"] { background: var(--surface-2); color: var(--text); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset; }
 
