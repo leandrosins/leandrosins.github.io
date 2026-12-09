@@ -1,5 +1,5 @@
 /* Lecture d'une animation choisie par l'utilisateur : GIF, vidéo ou image fixe.
- * Partagé par Gazette-moi et le Story Maker. 100 % local ; a besoin de gif-decode.js.
+ * Partagé par Anime-moi et le Story Maker. 100 % local ; a besoin de gif-decode.js.
  *
  * AnimSource.load(file, { long, maxFrames, maxSec, fps, onProgress(p, text) })
  *   → Promise<{ w, h, raw: [Uint8ClampedArray RGBA], delay (centièmes de s), still }>

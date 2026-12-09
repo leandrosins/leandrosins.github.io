@@ -1,4 +1,4 @@
-/* Gazette-moi : décodeur GIF écrit à la main (aucune bibliothèque externe).
+/* Anime-moi : décodeur GIF écrit à la main (aucune bibliothèque externe).
  * GifDecode.decode(ArrayBuffer) → { w, h, frames: [{ data: Uint8ClampedArray RGBA, delay (cs) }] }
  * Gère les palettes globales / locales, la transparence, l'entrelacement
  * et les trois façons d'effacer une image avant la suivante (« disposal »).

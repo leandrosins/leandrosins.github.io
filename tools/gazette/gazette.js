@@ -1,4 +1,4 @@
-/* Gazette-moi : une page de journal fixe, une photo animée incrustée dedans.
+/* Anime-moi : une page de journal fixe, une photo animée incrustée dedans.
    100 % local (aucune ressource externe). */
 (function () {
   'use strict';
