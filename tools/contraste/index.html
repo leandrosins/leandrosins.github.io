@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Contraste-moi">
+  <meta name="format-detection" content="telephone=no">
+  <title>Contraste-moi contre le mur</title>
+  <link rel="manifest" href="../../manifest.webmanifest">
+  <link rel="icon" href="../../assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="contraste.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Barre du haut -->
+    <header class="topbar" id="topbar">
+      <div class="topbar-left">
+        <a class="icon-btn" href="../../index.html" aria-label="Retour à l'accueil">
+          <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>
+        </a>
+        <label class="icon-btn" for="file-input" id="btn-new" aria-label="Choisir une autre photo" hidden>
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M21 16l-4-4-7 8"/></svg>
+        </label>
+      </div>
+      <h1 class="title"><span class="nowrap">Contraste-moi</span> contre le mur</h1>
+      <div class="topbar-right history" aria-label="Historique">
+        <button class="icon-btn" id="btn-undo" type="button" aria-label="Précédent" disabled>
+          <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-redo" type="button" aria-label="Suivant" disabled>
+          <svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Tableau -->
+    <main class="stage" id="stage">
+      <div class="empty" id="empty">
+        <div class="empty-art" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg>
+        </div>
+        <label class="btn btn-primary btn-big" for="file-input">
+          <svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+          Charger une photo
+        </label>
+        <p class="empty-hint">Elle passera en noir et blanc ; touchez ensuite ce qui doit garder sa couleur. Rien ne quitte votre téléphone.</p>
+      </div>
+
+      <div class="canvas-wrap" id="canvas-wrap" hidden>
+        <canvas id="painting"></canvas>
+        <canvas id="original"></canvas>
+        <canvas id="overlay"></canvas>
+      </div>
+
+      <button class="zoom-reset" id="btn-zoom-reset" type="button" hidden>Voir tout</button>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </main>
+
+    <!-- Barres du bas -->
+    <div class="bottom-bars" id="bottom-bars" hidden>
+      <div class="controls">
+        <div class="zones">
+          <p class="zones-hint" id="zones-hint">Touchez la photo pour garder une zone en couleur</p>
+          <div class="zone-list" id="zone-list" role="group" aria-label="Zones en couleur"></div>
+          <button type="button" class="icon-btn zone-del" id="btn-zone-del" aria-label="Supprimer la zone" hidden>
+            <svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>
+          </button>
+        </div>
+        <label class="slider is-disabled" id="sens-slider">
+          <span class="end">Précis</span>
+          <input type="range" id="sens" min="0" max="100" step="1" value="30" aria-label="Sensibilité de la zone" disabled>
+          <span class="end">Large</span>
+        </label>
+      </div>
+      <nav class="toolbar" aria-label="Actions">
+        <button type="button" class="tool" id="btn-original" aria-label="Maintenir pour voir l'original">
+          <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Original</span>
+        </button>
+        <button type="button" class="tool tool--save" id="btn-save" disabled>
+          <svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>
+          <span>Exporter</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Feuille d'export -->
+  <div class="sheet-backdrop" id="save-sheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="save-title">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <h2 id="save-title">Votre image est prête</h2>
+      <div class="sheet-preview"><img id="save-preview" alt="Aperçu de l’image"></div>
+      <p class="sheet-hint" id="save-hint"></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-primary btn-big" id="btn-share">
+          <svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11H5a1 1 0 00-1 1v8a1 1 0 001 1h14a1 1 0 001-1v-8a1 1 0 00-1-1h-1"/></svg>
+          Enregistrer dans Photos
+        </button>
+        <a class="btn btn-ghost btn-big" id="btn-download" download>Télécharger le fichier</a>
+        <button type="button" class="btn btn-ghost" id="btn-close-sheet">Continuer</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="file-input" accept="image/*" hidden>
+  <script src="contraste.js"></script>
+  <script src="../../assets/js/register-sw.js"></script>
+</body>
+</html>

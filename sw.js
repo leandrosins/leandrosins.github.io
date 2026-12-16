@@ -1,6 +1,6 @@
 // Service worker : met tout le site en cache pour un usage 100 % hors ligne.
 // Pensez à incrémenter VERSION à chaque modification des fichiers listés.
-var VERSION = 'v56';
+var VERSION = 'v57';
 var CACHE = 'leandro-tools-' + VERSION;
 var FILES = [
   './',
@@ -52,6 +52,10 @@ var FILES = [
   'tools/pixel/index.html',
   'tools/pixel/pixel.css',
   'tools/pixel/pixel.js',
+  'tools/contraste/',
+  'tools/contraste/index.html',
+  'tools/contraste/contraste.css',
+  'tools/contraste/contraste.js',
   'tools/secret/',
   'tools/secret/index.html',
   'tools/secret/secret.css',

@@ -133,6 +133,7 @@ h1 {
 .tool-icon--croque { background: linear-gradient(145deg, #a8a29a, #3a3735); }
 .tool-icon--neon { background: linear-gradient(145deg, #ff3fb4, #7b3cff); }
 .tool-icon--pixel { background: linear-gradient(145deg, #7ee2a8, #4a7bd8); }
+.tool-icon--contraste { background: linear-gradient(145deg, #b5b5b5, #3a3a3a 55%, #e5484d); }
 .tool-icon--secret { background: linear-gradient(145deg, #c3a6ff, #3a2a6b); }
 .tool-icon--story { background: linear-gradient(145deg, #fcebee, #e8b9c3 45%, #b26a7b); color: #3b272c; }
 .tool-icon--liste { background: linear-gradient(145deg, #f9ebf6, #c5b7ec 50%, #8a6d32); color: #2d283e; }
