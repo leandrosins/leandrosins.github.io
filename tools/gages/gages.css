@@ -419,4 +419,6 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border-radius
 .die-chip:active { transform: scale(0.95); background: var(--surface-2); }
 .die-chip canvas { width: 40px; height: 40px; display: block; }
 .die-chip span { font-size: 11px; font-weight: 600; color: var(--muted); }
+.die-chip--solo { flex-direction: row; gap: 12px; }
+.die-chip--solo span { font-size: 17px; font-weight: 700; color: var(--text); }
 @keyframes pop { from { opacity: 0; transform: translateY(12px); } }

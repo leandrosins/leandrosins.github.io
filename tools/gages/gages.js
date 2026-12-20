@@ -54,7 +54,7 @@
     list: [], wheel: null, theme: FALLBACK,
     phase: 'spin',                // spin → stop → pick → roll → done
     angle: 0, spin: null, stop: null,
-    die: null,                    // { faces, color, roll, t0, value }
+    die: null,                    // le dé lancé : makeDie() + { roll, t0 }
     gen: 0,                       // change à chaque partie : les minuteries d'une partie finie ne font rien
     busy: false
   };
@@ -85,10 +85,32 @@
   }
   // la phrase du résultat : « 12 fessées », « 45 secondes de massage du dos »
   function phrase(g, n) {
-    if (g.sorte === 'duree') return n + (n > 1 ? ' secondes ' : ' seconde ') + (g.suite || g.nom.toLowerCase());
+    if (g.sorte === 'duree') return longDuration(n) + ' ' + (g.suite || g.nom.toLowerCase());
     return n + ' ' + (n > 1 ? (g.plusieurs || g.nom.toLowerCase()) : (g.un || g.nom.toLowerCase()));
   }
   function unit(g) { return g.sorte === 'duree' ? 'secondes' : 'fois'; }
+  // 45 → « 45 secondes », 60 → « 1 minute », 90 → « 1 minute 30 », 120 → « 2 minutes »
+  function longDuration(n) {
+    if (n < 60) return n + (n > 1 ? ' secondes' : ' seconde');
+    var m = Math.floor(n / 60), r = n % 60;
+    return m + (m > 1 ? ' minutes' : ' minute') + (r ? ' ' + r : '');
+  }
+  // sur la face du dé : « 45 s », « 1 min », « 1m30 »
+  function shortDuration(n) {
+    if (n < 60) return n + ' s';
+    var m = Math.floor(n / 60), r = n % 60;
+    return r ? m + 'm' + (r < 10 ? '0' : '') + r : m + ' min';
+  }
+  // Un dé de gages-data.js : un nombre N (faces de 1 à N) ou une liste de valeurs.
+  function makeDie(spec, g, color) {
+    var values = [], shape = 0;
+    if (Array.isArray(spec)) values = spec.filter(function (v) { return v > 0; });
+    else { shape = spec; for (var v = 1; v <= spec; v++) values.push(v); }
+    return {
+      values: values, shape: shape, color: color,
+      text: g.sorte === 'duree' && !shape ? shortDuration : String
+    };
+  }
 
   // ---------- Écran 1 : la famille ----------
   var ICONS = {
@@ -192,11 +214,11 @@
   }
 
   // ---------- Le dé ----------
-  function makeRoll(faces) {
+  function makeRoll(values) {
     var seq = [];
-    for (var k = 0; k < 24; k++) seq.push(1 + randInt(faces));
+    for (var k = 0; k < 24; k++) seq.push(values[randInt(values.length)]);
     var d = {
-      value: 1 + randInt(faces), seq: seq,
+      value: values[randInt(values.length)], seq: seq,
       x: DIE_X + rnd(-12, 12), y: DIE_Y + rnd(-8, 8), size: DIE_SIZE,
       sx: rnd(250, 750), sy: S + DIE_SIZE + rnd(40, 160),
       rot: rnd(-0.16, 0.16), spin: (Math.random() < 0.5 ? -1 : 1) * rnd(5, 9),
@@ -208,7 +230,7 @@
 
   // ---------- Dessin ----------
   // p : { angle, win, glow (0→1), fade (0 : roue, 1 : gage), hint (texte « choisis un dé »),
-  //       die: { faces, color, roll } | null, rt (temps du lancer) }
+  //       die: { values, shape, color, text, roll } | null, rt (temps du lancer) }
   function drawScene(c, px, p) {
     var T = state.theme, W = state.wheel;
     c.save();
@@ -252,7 +274,7 @@
       c.textBaseline = 'middle';
       c.fillStyle = T.accent;
       c.font = '700 30px ' + FONT;
-      c.fillText(g.sorte === 'duree' ? 'GAGE · EN SECONDES' : 'GAGE · EN NOMBRE DE FOIS', 0, -150);
+      c.fillText(g.sorte === 'duree' ? 'GAGE · DURÉE' : 'GAGE · NOMBRE DE FOIS', 0, -150);
       var t = fit(c, g.nom, 880, 110, 84, 1, 800);
       if (!t.ok) t = fit(c, g.nom, 880, 110, 54, 2, 800);
       c.fillStyle = '#ffffff';
@@ -273,7 +295,7 @@
         c.fillText(p.hint, CX, 600);
         c.fillStyle = 'rgba(255,255,255,0.5)';
         c.font = '500 30px ' + FONT;
-        c.fillText(g.sorte === 'duree' ? 'Le dé donne le nombre de secondes' : 'Le dé donne le nombre de fois', CX, 655);
+        c.fillText(g.sorte === 'duree' ? 'Le dé donne la durée' : 'Le dé donne le nombre de fois', CX, 655);
         // une flèche vers les dés
         c.strokeStyle = 'rgba(255,255,255,0.4)';
         c.lineWidth = 6;
@@ -303,7 +325,7 @@
       c.save();
       c.translate(x, y - lift * 70);
       c.rotate(ang);
-      drawDie(c, p.die.faces, p.die.color, value, d.size * (1 + lift * 0.18));
+      drawDie(c, p.die, value, d.size * (1 + lift * 0.18));
       c.restore();
 
       var ra = clamp01((p.rt - d.end) / SHOW);
@@ -492,8 +514,8 @@
     return pts;
   }
   // Un dé centré en (0, 0), de taille s : d10 en losange, d20 en hexagone, les autres en boule.
-  function drawDie(c, faces, C, value, s) {
-    var h = s / 2, textY = 0, textR = h * 0.56;
+  function drawDie(c, die, value, s) {
+    var faces = die.shape, C = die.color, h = s / 2, textY = 0, textR = h * 0.56;
     var g = c.createLinearGradient(-h, -h, h, h);
     g.addColorStop(0, C.hi);
     g.addColorStop(1, C.lo);
@@ -523,7 +545,7 @@
       c.fillStyle = gl;
       c.beginPath(); c.arc(0, 0, h * 1.02, 0, Math.PI * 2); c.fill();
     }
-    var txt = value ? String(value) : '?';
+    var txt = value ? die.text(value) : '?';
     c.fillStyle = C.ink;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -532,8 +554,8 @@
     var tw = c.measureText(txt).width;
     if (tw > textR * 1.7) { fs *= textR * 1.7 / tw; c.font = '700 ' + fs + 'px ' + FONT; tw = c.measureText(txt).width; }
     c.fillText(txt, 0, textY + fs * 0.04);
-    if (value === 6 || value === 9) c.fillRect(-tw * 0.4, textY + fs * 0.46, tw * 0.8, Math.max(2, fs * 0.07));
-    if (faces !== 10 && faces !== 20) {
+    if (faces && (value === 6 || value === 9)) c.fillRect(-tw * 0.4, textY + fs * 0.46, tw * 0.8, Math.max(2, fs * 0.07));
+    if (faces && faces !== 10 && faces !== 20) {
       c.font = '600 ' + s * 0.09 + 'px ' + FONT;
       c.globalAlpha = 0.7;
       c.fillText('d' + faces, 0, h * 0.5);
@@ -580,10 +602,12 @@
       syncPlay();
     }, (state.stop.dur + GLOW + FADE) * 1000 + 30);
   }
-  function rollDie(faces, color) {
+  function rollDie(die) {
     if (state.phase !== 'pick') return;
     var gen = state.gen;
-    state.die = { faces: faces, color: color, roll: makeRoll(faces), t0: now() };
+    state.die = die;
+    die.roll = makeRoll(die.values);
+    die.t0 = now();
     state.phase = 'roll';
     syncPlay();
     requestAnimationFrame(tick);
@@ -602,23 +626,25 @@
   table.addEventListener('click', function () { if (!state.busy) stopWheel(); });
 
   function buildDiceBar() {
-    var g = state.wheel[state.stop.idx].gage;
+    var g = state.wheel[state.stop.idx].gage, specs = (g.des || []).slice(0, 5), solo = specs.length === 1;
     diceBar.innerHTML = '';
-    (g.des || []).slice(0, 5).forEach(function (faces, i) {
+    specs.forEach(function (spec, i) {
+      var die = makeDie(spec, g, DIE_COLORS[i % DIE_COLORS.length]);
+      if (!die.values.length) return;
       var b = document.createElement('button'), cv = document.createElement('canvas'), lab = document.createElement('span');
-      var C = DIE_COLORS[i % DIE_COLORS.length], dpr = Math.min(3, window.devicePixelRatio || 1);
+      var dpr = Math.min(3, window.devicePixelRatio || 1);
       b.type = 'button';
-      b.className = 'die-chip';
+      b.className = 'die-chip' + (solo ? ' die-chip--solo' : '');
       b.style.animationDelay = i * 0.06 + 's';
-      b.setAttribute('aria-label', 'Dé de ' + faces + ' (' + unit(g) + ')');
+      b.setAttribute('aria-label', solo ? 'Lancer le dé' : 'Dé de ' + spec + ' (' + unit(g) + ')');
       cv.width = cv.height = Math.round(40 * dpr);
       var cc = cv.getContext('2d');
       cc.translate(cv.width / 2, cv.height / 2);
-      drawDie(cc, faces, C, faces, cv.width * 0.8);
-      lab.textContent = unit(g);
+      drawDie(cc, die, die.shape || 0, cv.width * 0.8);    // dé à valeurs : « ? » sur l'icône
+      lab.textContent = solo ? 'Lancer le dé' : unit(g);
       b.appendChild(cv);
       b.appendChild(lab);
-      b.addEventListener('click', function () { rollDie(faces, C); });
+      b.addEventListener('click', function () { rollDie(die); });
       diceBar.appendChild(b);
     });
   }
@@ -630,7 +656,7 @@
     var ts = t - st.t0, p = {
       angle: stopAngle(st, ts), win: st.idx,
       glow: clamp01((ts - st.dur) / GLOW), fade: clamp01((ts - st.dur - GLOW) / FADE),
-      hint: 'Choisis un dé'
+      hint: (state.wheel[st.idx].gage.des || []).length > 1 ? 'Choisis un dé' : 'Lance le dé'
     };
     if (state.die) { p.die = state.die; p.rt = t - state.die.t0; }
     return p;

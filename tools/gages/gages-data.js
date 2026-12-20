@@ -7,11 +7,15 @@
  *     (le nom sur la roue, puis le singulier et le pluriel pour la phrase du résultat)
  *
  *   duree('Massage du dos', 'de massage du dos')
- *     → sur la roue : « Massage du dos » ; résultat : « 45 secondes de massage du dos »
- *     (la suite de la phrase après « … secondes », avec son « de » ou « d' »)
+ *     → sur la roue : « Massage du dos » ; résultat : « 45 secondes de massage du dos »,
+ *       « 1 minute 30 de massage du dos » (la suite de la phrase, avec son « de » ou « d' »)
  *
- * Les dés proposés dépendent de la sorte de gage (DES ci-dessous). Pour un gage précis,
- * on peut donner ses propres dés en dernier : duree('Étranglement', "d'étranglement", [5, 10, 15])
+ * Les dés proposés dépendent de la sorte de gage (DES ci-dessous). Un dé s'écrit :
+ *   - soit par son nombre de faces : 20 → un dé qui donne 1 à 20 ;
+ *   - soit par la liste de ses faces : [10, 15, 30] → un dé qui donne 10, 15 ou 30 (secondes).
+ * S'il n'y a qu'un dé, on le lance directement ; s'il y en a plusieurs (5 au plus), on choisit.
+ * Pour un gage précis, on peut donner ses propres dés en dernier :
+ *   duree('Étranglement', "d'étranglement", [[5, 10, 15]])
  *
  * Une famille a soit une seule liste commune (`tous`), soit une liste `lui` et une liste `elle`.
  * Une famille sans aucun gage s'affiche « Bientôt » et ne peut pas encore être choisie.
@@ -20,10 +24,10 @@
 (function () {
   'use strict';
 
-  // Les dés proposés : nombre de faces (le tirage va de 1 à ce nombre)
+  // Les dés proposés pour chaque sorte de gage
   var DES = {
-    duree: [10, 30, 60, 120],     // en secondes
-    nombre: [10, 20, 50, 100]     // nombre de fois
+    duree: [[10, 15, 30, 45, 60, 90, 120]],   // un seul dé, en secondes : de 10 s à 2 min
+    nombre: [10, 20, 50, 100]                 // quatre dés au choix : 1 à 10, 1 à 20, 1 à 50, 1 à 100 fois
   };
 
   function nombre(nom, un, plusieurs, des) {
