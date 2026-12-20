@@ -1,6 +1,7 @@
 /* GIF-moi encore — encodeur GIF (Web Worker), écrit à la main : aucune bibliothèque externe.
  *
- * Reçoit : { frames: [ArrayBuffer RGBA], w, h, delay (centièmes de s), maxBytes, gray }
+ * Reçoit : { frames: [ArrayBuffer RGBA], w, h, delay (centièmes de s), maxBytes, gray,
+ *           delays (facultatif : un délai par image, prioritaire sur delay) }
  * Renvoie : { type: 'progress', p } … puis { type: 'done', buffer, w, h, frames } ou { type: 'error' }.
  *
  * - Palette globale de 255 couleurs (coupe médiane), + 1 index transparent ;
@@ -21,7 +22,7 @@ self.onmessage = function (e) {
     var frames = m.frames.map(function (b) { return new Uint8ClampedArray(b); });
     var w = m.w, h = m.h, out = null, tries = 0;
     for (;;) {
-      out = encode(frames, w, h, m.delay, m.gray, tries);
+      out = encode(frames, w, h, m.delay, m.gray, tries, m.delays);
       if (out.length <= m.maxBytes || tries >= 4 || Math.min(w, h) <= 120) break;
       // Trop lourd : on réduit (la taille du fichier suit à peu près la surface).
       var k = Math.sqrt(m.maxBytes * 0.9 / out.length);
@@ -133,7 +134,7 @@ function makeMapper(P) {
 }
 
 // ---------- Encodage ----------
-function encode(frames, w, h, delay, gray, attempt) {
+function encode(frames, w, h, delay0, gray, attempt, delays) {
   var P = buildPalette(frames, w, h);
   var map = makeMapper(P);
   var amp = gray ? 5 : 11;
@@ -149,7 +150,7 @@ function encode(frames, w, h, delay, gray, attempt) {
 
   var pending = null; // image prête à écrire (on attend de savoir si les suivantes sont identiques)
   for (var f = 0; f < nf; f++) {
-    var src = frames[f];
+    var src = frames[f], delay = delays ? delays[f] : delay0;
     for (var y = 0, p = 0; y < h; y++) {
       var row = (y & 3) << 2;
       for (var x = 0; x < w; x++, p++) {
